@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { useState } from "react";
 import { UserPlus, MoreVertical, ShieldAlert, Award } from "lucide-react";
 import { ApiRecord } from "@/lib/api/backendApi";
 import { useBrandApiStore } from "@/stores/useBrandApiStore";
@@ -38,6 +39,21 @@ const mapMember = (member: ApiRecord): Member => ({
 export default function TeamTab({ onInviteClick }: TeamTabProps) {
   const members = useBrandApiStore((state) => state.members).map(mapMember);
   const removeMember = useBrandApiStore((state) => state.removeMember);
+  const [removeError, setRemoveError] = useState("");
+
+  const handleRemoveMember = async (member: Member) => {
+    if (member.role.toLowerCase() === "owner") {
+      setRemoveError("The brand owner cannot be removed.");
+      return;
+    }
+
+    try {
+      setRemoveError("");
+      await removeMember(member.id);
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : "Could not remove member.");
+    }
+  };
 
   return (
     <div className="flex flex-col gap-8 w-full text-left font-manrope">
@@ -58,6 +74,12 @@ export default function TeamTab({ onInviteClick }: TeamTabProps) {
         <span className="text-[10px] font-extrabold text-[#454656]/60 tracking-wider uppercase">Total Members</span>
         <h4 className="font-jakarta font-extrabold text-3xl text-[#131B2E] mt-2">{members.length}</h4>
       </div>
+
+      {removeError && (
+        <div className="bg-red-50 border border-red-100 text-red-700 text-sm font-semibold rounded-xl px-4 py-3">
+          {removeError}
+        </div>
+      )}
 
       {/* Member Directory Table */}
       <div className="w-full bg-white border border-[#C5C5D9]/10 shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[20px] overflow-hidden flex flex-col">
@@ -93,7 +115,11 @@ export default function TeamTab({ onInviteClick }: TeamTabProps) {
                   </td>
                   <td className="p-5 text-left font-medium">{m.lastActive}</td>
                   <td className="p-5 text-right">
-                    <button onClick={() => void removeMember(m.id)} className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-[#131B2E]" title="Remove member"><MoreVertical className="w-4 h-4" /></button>
+                    {m.role.toLowerCase() === "owner" ? (
+                      <span className="text-xs font-semibold text-slate-300">Owner</span>
+                    ) : (
+                      <button onClick={() => void handleRemoveMember(m)} className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-[#131B2E]" title="Remove member"><MoreVertical className="w-4 h-4" /></button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -27,6 +27,20 @@ export const API_BASE_URL = normalizeBaseUrl(
   process.env.NEXT_PUBLIC_NIBBLAI_API_BASE_URL
 );
 
+export const backendAssetUrl = (value: unknown, fallback: string) => {
+  if (typeof value !== "string" || !value.trim()) return fallback;
+  const url = value.trim();
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  if (!url.startsWith("/media/") && !url.startsWith("media/")) return url;
+
+  const mediaPath = url.replace(/^\/+/, "");
+  try {
+    return `${new URL(API_BASE_URL).origin}/${mediaPath}`;
+  } catch {
+    return `${API_BASE_URL.replace(/\/api\/v1\/?$/, "")}/${mediaPath}`;
+  }
+};
+
 export const backendApi = {
   common: {
     health: { method: "GET", path: "/health/", auth: false },

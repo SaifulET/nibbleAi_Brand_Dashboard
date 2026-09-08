@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import RebatesLanding from "./RebatesLanding";
 import CreateCampaignStep1 from "./CreateCampaignStep1";
 import CreateCampaignStep2 from "./CreateCampaignStep2";
@@ -59,14 +59,17 @@ const statusMap = (status: unknown): Campaign["status"] => {
   return "PAUSED";
 };
 
-const mapCampaign = (campaign: ApiRecord): Campaign => ({
+const campaignId = (campaign: ApiRecord) =>
+  String(campaign.id ?? campaign.campaign_id ?? "");
+
+const mapCampaign = (campaign: ApiRecord, metrics?: ApiRecord): Campaign => ({
   id: String(campaign.id),
   name: String(campaign.name ?? "Untitled rebate campaign"),
   category: String(campaign.product_name ?? "Products"),
   scope: String(campaign.description ?? "Backend campaign"),
   dailyBudget: toNumber(campaign.daily_budget),
-  purchases: toNumber(campaign.approvals ?? campaign.reservations),
-  spendToday: toNumber(campaign.total_spend ?? campaign.daily_budget),
+  purchases: toNumber(metrics?.approvals ?? campaign.approvals ?? campaign.reservations),
+  spendToday: toNumber(metrics?.total_spend ?? campaign.total_spend),
   status: statusMap(campaign.status),
 });
 
@@ -133,6 +136,7 @@ export default function RebatesView() {
   const [editingTier, setEditingTier] = useState<RewardTier | null>(null);
   const [submitError, setSubmitError] = useState("");
   const apiCampaigns = useBrandApiStore((state) => state.campaigns);
+  const analyticsCampaigns = useBrandApiStore((state) => state.analyticsCampaigns);
   const apiProducts = useBrandApiStore((state) => state.products);
   const createCampaign = useBrandApiStore((state) => state.createCampaign);
   const updateCampaign = useBrandApiStore((state) => state.updateCampaign);
@@ -145,7 +149,14 @@ export default function RebatesView() {
     category: product.category,
     imageSrc: product.imageSrc,
   }));
-  const campaigns = apiCampaigns.map(mapCampaign);
+  const campaigns = useMemo(() => {
+    const metricsByCampaign = new Map(
+      analyticsCampaigns.map((metrics) => [campaignId(metrics), metrics])
+    );
+    return apiCampaigns.map((campaign) =>
+      mapCampaign(campaign, metricsByCampaign.get(campaignId(campaign)))
+    );
+  }, [analyticsCampaigns, apiCampaigns]);
   const selectedProducts = stepProducts.filter((p) => selectedIds.includes(p.id));
 
   const handleCreateNewClick = () => {

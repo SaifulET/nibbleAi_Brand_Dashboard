@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ShieldCheck, Pencil } from "lucide-react";
+import { backendAssetUrl } from "@/lib/api/backendApi";
 import { useBrandApiStore } from "@/stores/useBrandApiStore";
 
 export default function BrandProfileTab() {
@@ -12,12 +13,16 @@ export default function BrandProfileTab() {
     description?: string;
     website?: string;
     email?: string;
+    logoUrl?: string;
   }>({});
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
   const brandName = draft.brandName ?? String(brand?.legal_name ?? brand?.name ?? "");
   const description = draft.description ?? String(brand?.description ?? "");
   const website = draft.website ?? String(brand?.website ?? "").replace(/^https?:\/\//, "");
   const email = draft.email ?? String(brand?.contact_email ?? "");
+  const logoUrl = draft.logoUrl ?? String(brand?.logo_url ?? "");
+  const logoPreview = backendAssetUrl(logoUrl, "");
 
   const handleSave = async () => {
     try {
@@ -27,6 +32,7 @@ export default function BrandProfileTab() {
         description,
         website: website ? `https://${website.replace(/^https?:\/\//, "")}` : "",
         contact_email: email,
+        logo_url: logoUrl.trim(),
       });
       setMessage("Brand profile saved.");
     } catch (error) {
@@ -90,17 +96,56 @@ export default function BrandProfileTab() {
           </div>
           <div className="p-8 flex flex-row items-center gap-8 flex-wrap">
             <div className="relative w-[128px] h-[128px] bg-[#001BD2]/5 border-2 border-dashed border-[#C5C5D9] rounded-[20px] flex items-center justify-center flex-shrink-0">
-              <div className="w-12 h-12 bg-[#001BD2] text-white font-extrabold text-xl rounded-2xl flex items-center justify-center">{brandName.charAt(0) || "B"}</div>
-              <button className="absolute -right-2 -bottom-2 w-7 h-7 rounded-full bg-white shadow-md border-none flex items-center justify-center cursor-pointer text-[#001BD2]"><Pencil className="w-3.5 h-3.5" /></button>
+              {logoPreview ? (
+                <img
+                  src={logoPreview}
+                  alt={`${brandName || "Brand"} logo`}
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                  className="h-full w-full rounded-[18px] object-contain p-3"
+                />
+              ) : (
+                <div className="w-12 h-12 bg-[#001BD2] text-white font-extrabold text-xl rounded-2xl flex items-center justify-center">{brandName.charAt(0) || "B"}</div>
+              )}
+              <button
+                type="button"
+                onClick={() => logoInputRef.current?.focus()}
+                className="absolute -right-2 -bottom-2 w-7 h-7 rounded-full bg-white shadow-md border-none flex items-center justify-center cursor-pointer text-[#001BD2]"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
             </div>
             <div className="flex flex-col gap-4 max-w-[380px]">
               <div className="flex flex-col text-left">
                 <span className="font-bold text-[#131B2E] text-base">Brand Logo</span>
-                <span className="text-xs text-[#454656] font-medium leading-relaxed mt-1">Upload a high-resolution logo (SVG or PNG). Recommended size is at least 512x512px.</span>
+                <span className="text-xs text-[#454656] font-medium leading-relaxed mt-1">Use a high-resolution logo URL. Recommended size is at least 512x512px.</span>
               </div>
+              <input
+                ref={logoInputRef}
+                type="url"
+                value={logoUrl}
+                onChange={(event) =>
+                  setDraft((prev) => ({ ...prev, logoUrl: event.target.value }))
+                }
+                placeholder="https://example.com/logo.png"
+                className="bg-[#F2F3FF] border-none rounded-2xl px-5 py-3 text-sm font-semibold text-[#131B2E] outline-none"
+              />
               <div className="flex items-center gap-3">
-                <button className="bg-[#E2E7FF] hover:bg-[#D0D7FF] px-4 py-2 rounded-full text-xs font-bold text-[#001BD2] border-none cursor-pointer">Upload New</button>
-                <button className="bg-transparent hover:bg-red-50 px-4 py-2 rounded-full text-xs font-bold text-[#BA1A1A] border-none cursor-pointer">Remove</button>
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.focus()}
+                  className="bg-[#E2E7FF] hover:bg-[#D0D7FF] px-4 py-2 rounded-full text-xs font-bold text-[#001BD2] border-none cursor-pointer"
+                >
+                  Use Logo URL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, logoUrl: "" }))}
+                  className="bg-transparent hover:bg-red-50 px-4 py-2 rounded-full text-xs font-bold text-[#BA1A1A] border-none cursor-pointer"
+                >
+                  Remove
+                </button>
               </div>
             </div>
           </div>

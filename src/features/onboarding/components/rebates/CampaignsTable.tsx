@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ApiRecord } from "@/lib/api/backendApi";
+import { ApiRecord, backendAssetUrl } from "@/lib/api/backendApi";
 import { useBrandApiStore } from "@/stores/useBrandApiStore";
 import { formatInteger, formatMoney, titleCase, toNumber } from "../../utils/backendMappers";
 
@@ -38,6 +38,38 @@ const campaignTimestamp = (campaign: ApiRecord) => {
   return Number.isNaN(timestamp) ? null : timestamp;
 };
 
+const campaignProducts = (campaign: ApiRecord) => {
+  const rawProducts =
+    campaign.products ??
+    campaign.product ??
+    campaign.product_ids ??
+    campaign.product_id;
+  if (Array.isArray(rawProducts)) return rawProducts;
+  return rawProducts ? [rawProducts] : [];
+};
+
+const campaignProductIds = (campaign: ApiRecord) =>
+  campaignProducts(campaign)
+    .map((product) =>
+      product && typeof product === "object"
+        ? String((product as ApiRecord).id ?? (product as ApiRecord).product_id ?? "")
+        : String(product)
+    )
+    .filter(Boolean);
+
+const inlineProductImage = (campaign: ApiRecord) => {
+  const productWithImage = campaignProducts(campaign).find(
+    (product): product is ApiRecord =>
+      Boolean(product) &&
+      typeof product === "object" &&
+      (typeof (product as ApiRecord).image_url === "string" ||
+        typeof (product as ApiRecord).image === "string")
+  );
+  return productWithImage
+    ? backendAssetUrl(productWithImage.image_url ?? productWithImage.image, "")
+    : "";
+};
+
 export default function CampaignsTable() {
   const [typeFilter, setTypeFilter] = useState<CampaignTypeFilter>("All Types");
   const [dateFilter, setDateFilter] = useState<CampaignDateFilter>("Last 30 Days");
@@ -47,12 +79,25 @@ export default function CampaignsTable() {
   const campaigns = useBrandApiStore((state) => state.campaigns);
   const reviewCampaigns = useBrandApiStore((state) => state.reviewCampaigns);
   const analyticsCampaigns = useBrandApiStore((state) => state.analyticsCampaigns);
+  const products = useBrandApiStore((state) => state.products);
   const [now] = useState(() => Date.now());
 
   const rows: DashboardCampaign[] = useMemo(() => {
     const analyticsByCampaign = new Map(
       analyticsCampaigns.map((row) => [String(row.campaign_id), row])
     );
+    const productImageById = new Map(
+      products.map((product) => [product.id, product.imageSrc])
+    );
+    const thumbnailForCampaign = (campaign: ApiRecord, fallback: string) => {
+      const inlineImage = inlineProductImage(campaign);
+      if (inlineImage) return inlineImage;
+
+      const productId = campaignProductIds(campaign).find((id) =>
+        productImageById.has(id)
+      );
+      return productId ? productImageById.get(productId) || fallback : fallback;
+    };
 
     return [
       ...campaigns.map((campaign) => {
@@ -67,7 +112,7 @@ export default function CampaignsTable() {
           spend: toNumber(metrics?.total_spend),
           activity: `${formatInteger(approvals)} Purchases`,
           activitySub: `${formatInteger(redemptions)} Redemptions`,
-          thumbnail: "/Auth/rebateImage.svg",
+          thumbnail: thumbnailForCampaign(campaign, "/Auth/rebateImage.svg"),
           timestamp: campaignTimestamp(campaign),
         };
       }),
@@ -79,11 +124,11 @@ export default function CampaignsTable() {
         spend: toNumber(campaign.daily_budget),
         activity: `${formatInteger(campaign.prompts instanceof Array ? campaign.prompts.length : 0)} Prompts`,
         activitySub: `${formatMoney(campaign.reward_amount)} Reward`,
-        thumbnail: "/Auth/reviewImage.svg",
+        thumbnail: thumbnailForCampaign(campaign, "/Auth/reviewImage.svg"),
         timestamp: campaignTimestamp(campaign),
       })),
     ].filter((campaign) => campaign.id);
-  }, [analyticsCampaigns, campaigns, reviewCampaigns]);
+  }, [analyticsCampaigns, campaigns, products, reviewCampaigns]);
 
   const activeRows = useMemo(() => {
     const dateWindow =
@@ -214,6 +259,13 @@ export default function CampaignsTable() {
                       <img
                         src={row.thumbnail}
                         alt="Campaign thumbnail"
+                        onError={(event) => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src =
+                            row.type === "REBATE"
+                              ? "/Auth/rebateImage.svg"
+                              : "/Auth/reviewImage.svg";
+                        }}
                         className="w-10 h-10 object-cover"
                       />
                     </div>

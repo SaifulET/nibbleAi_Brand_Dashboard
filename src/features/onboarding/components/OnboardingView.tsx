@@ -144,11 +144,14 @@ export default function OnboardingView() {
   const visibleTab = !selectedBrandId && activeTab !== "Settings" ? "Dashboard" : activeTab;
   const visibleViewMode =
     selectedProduct || (viewMode !== "details" && viewMode !== "edit") ? viewMode : "list";
+  const selectedBrand = brands.find((item) => String(item.id ?? "") === selectedBrandId);
   const workspaceBrandName = String(
-    brand?.name ??
+    brand?.legal_name ??
+      brand?.name ??
       brand?.brand_name ??
-      brands.find((item) => String(item.id ?? "") === selectedBrandId)?.name ??
-      brands.find((item) => String(item.id ?? "") === selectedBrandId)?.brand_name ??
+      selectedBrand?.legal_name ??
+      selectedBrand?.name ??
+      selectedBrand?.brand_name ??
       ""
   );
   const productsWithCampaignCounts = useMemo(() => {

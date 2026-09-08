@@ -6,6 +6,7 @@ import {
   ApiError,
   ApiRecord,
   backendApi,
+  backendAssetUrl,
   apiClient,
   nibblApi,
   tokenStorage,
@@ -81,13 +82,16 @@ const mapProduct = (item: ApiRecord, index: number, fallbackBrandName = ""): Pro
   name: String(item.name ?? "Untitled product"),
   description: typeof item.description === "string" ? item.description : "",
   brand: String(
-    item.brand_name ??
+    (item.brand && typeof item.brand === "object"
+      ? (item.brand as ApiRecord).legal_name
+      : undefined) ??
+      fallbackBrandName ??
+      item.brand_name ??
       (item.brand && typeof item.brand === "object"
         ? (item.brand as ApiRecord).name
-        : undefined) ??
-      fallbackBrandName
+        : undefined)
   ),
-  imageSrc: String(item.image_url ?? item.image ?? "/Auth/rebateImage.svg"),
+  imageSrc: backendAssetUrl(item.image_url ?? item.image, "/Auth/rebateImage.svg"),
   category: String(item.category ?? "UNCATEGORIZED").toUpperCase(),
   flavor: String(
     item.flavor ??
@@ -137,7 +141,12 @@ const brandNameFromState = (state: {
   const selectedBrand =
     state.brand ||
     state.brands.find((brand) => String(brand.id ?? "") === state.selectedBrandId);
-  return String(selectedBrand?.name ?? selectedBrand?.brand_name ?? "");
+  return String(
+    selectedBrand?.legal_name ??
+      selectedBrand?.name ??
+      selectedBrand?.brand_name ??
+      ""
+  );
 };
 
 interface BrandApiState {
@@ -383,7 +392,11 @@ export const useBrandApiStore = create<BrandApiState>()(
           wallet,
           walletTransactions: listResults(walletTransactions),
           products: listResults(products).map((product, index) =>
-            mapProduct(product, index, String(brand.name ?? brand.brand_name ?? ""))
+            mapProduct(
+              product,
+              index,
+              String(brand.legal_name ?? brand.name ?? brand.brand_name ?? "")
+            )
           ),
           campaigns: listResults(campaigns),
           reviewCampaigns: listResults(reviewCampaigns),
@@ -534,10 +547,17 @@ export const useBrandApiStore = create<BrandApiState>()(
         if (isActive) {
           await apiClient.request(backendApi.brand.activateCampaign(brandId, campaignId));
         }
-        const campaigns = await apiClient.request<unknown>(
-          backendApi.brand.campaigns(brandId)
-        );
-        set({ campaigns: listResults(campaigns) });
+        const [campaigns, analyticsCampaigns] = await Promise.all([
+          apiClient.request<unknown>(backendApi.brand.campaigns(brandId)),
+          optionalRequest(
+            () => apiClient.request<unknown>(backendApi.brand.analyticsCampaigns(brandId)),
+            []
+          ),
+        ]);
+        set({
+          campaigns: listResults(campaigns),
+          analyticsCampaigns: listResults(analyticsCampaigns),
+        });
       },
       updateCampaign: async (
         campaignId,
@@ -591,10 +611,17 @@ export const useBrandApiStore = create<BrandApiState>()(
         } else if (!isActive && currentStatus === "active") {
           await apiClient.request(backendApi.brand.pauseCampaign(brandId, campaignId));
         }
-        const campaigns = await apiClient.request<unknown>(
-          backendApi.brand.campaigns(brandId)
-        );
-        set({ campaigns: listResults(campaigns) });
+        const [campaigns, analyticsCampaigns] = await Promise.all([
+          apiClient.request<unknown>(backendApi.brand.campaigns(brandId)),
+          optionalRequest(
+            () => apiClient.request<unknown>(backendApi.brand.analyticsCampaigns(brandId)),
+            []
+          ),
+        ]);
+        set({
+          campaigns: listResults(campaigns),
+          analyticsCampaigns: listResults(analyticsCampaigns),
+        });
       },
       createReviewCampaign: async ({
         name,
