@@ -20,7 +20,6 @@ const mockSessions: Session[] = [
 
 export default function SecurityTab() {
   const [sessions, setSessions] = useState<Session[]>(mockSessions);
-  const [tfa, setTfa] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -93,19 +92,6 @@ export default function SecurityTab() {
                   Update Password
                 </button>
               </div>
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-r from-[#001BD2] to-[#2D3FEA] text-white rounded-2xl p-6 relative overflow-hidden flex flex-row items-center justify-between gap-6 flex-wrap min-h-[120px]">
-            <div className="flex flex-col text-left max-w-[280px] z-10 relative">
-              <span className="font-bold text-base">Two-Factor Authentication</span>
-              <p className="text-[11px] text-[#CACDFF] font-medium leading-relaxed mt-2">A backend endpoint for 2FA is not available yet.</p>
-            </div>
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-3 rounded-full z-10 relative">
-              <span className="text-xs font-bold uppercase">{tfa ? "Protection Enabled" : "Protection Disabled"}</span>
-              <button onClick={() => setTfa(!tfa)} className={`w-12 h-6 rounded-full p-1 border-none cursor-pointer transition-colors relative flex items-center ${tfa ? "bg-[#10B981]" : "bg-white/30"}`}>
-                <span className={`w-4 h-4 rounded-full bg-white transition-transform ${tfa ? "translate-x-6" : "translate-x-0"}`}></span>
-              </button>
             </div>
           </div>
         </div>

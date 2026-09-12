@@ -1,5 +1,5 @@
-import BrandLandingView from "@/features/brand-landing/components/BrandLandingView";
+import { redirect } from "next/navigation";
 
 export default function BrandLandingPage() {
-  return <BrandLandingView />;
+  redirect("/");
 }

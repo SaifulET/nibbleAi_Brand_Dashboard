@@ -34,12 +34,28 @@ const listResults = (response: unknown): ApiRecord[] => {
   return [];
 };
 
-const readError = (error: unknown) =>
-  error instanceof ApiError
-    ? error.message
-    : error instanceof TypeError
-      ? "Could not reach the Nibbl API. Check your connection and API URL."
-      : "Something went wrong.";
+const readError = (error: unknown) => {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof TypeError) {
+    return "Could not reach the Nibbl API. Check your connection and API URL.";
+  }
+  if (error instanceof Error) return error.message;
+  return "Something went wrong.";
+};
+
+const roleValue = (profile: ApiRecord | null | undefined) =>
+  String(profile?.role ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+
+const isBrandProfile = (profile: ApiRecord | null | undefined) =>
+  roleValue(profile) === "brand" || roleValue(profile) === "brand_admin";
+
+const isPlatformAdminProfile = (profile: ApiRecord | null | undefined) =>
+  roleValue(profile) === "admin" ||
+  profile?.is_staff === true ||
+  profile?.is_superuser === true;
+
+const brandAccessError =
+  "This account is not a brand admin account. Please use the correct portal for this user.";
 
 const applicationDraftKey = "nibbl-brand-application-draft";
 
@@ -69,12 +85,13 @@ const saveApplicationDraft = (body: ApiRecord) => {
 };
 
 const submitSavedApplicationDraft = async () => {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") return false;
   const raw = localStorage.getItem(applicationDraftKey);
-  if (!raw) return;
+  if (!raw) return false;
   const body = JSON.parse(raw) as ApiRecord;
   await apiClient.request(backendApi.brand.createApplication, { body });
   localStorage.removeItem(applicationDraftKey);
+  return true;
 };
 
 const mapProduct = (item: ApiRecord, index: number, fallbackBrandName = ""): Product => ({
@@ -123,6 +140,31 @@ const mapProduct = (item: ApiRecord, index: number, fallbackBrandName = ""): Pro
   activeCampaigns: Number(item.active_campaigns ?? item.campaign_count ?? 0),
 });
 
+const loadReviewsForProducts = async (products: Product[]) => {
+  const reviewGroups = await Promise.all(
+    products.map((product) =>
+      optionalRequest(
+        () =>
+          apiClient.request<unknown>(backendApi.consumer.productReviews(product.id), {
+            query: { page_size: 100 },
+          }),
+        []
+      )
+    )
+  );
+
+  return reviewGroups.flatMap((response, index) => {
+    const product = products[index];
+    return listResults(response).map((review) => ({
+      ...review,
+      product: review.product ?? product.id,
+      product_id: review.product_id ?? product.id,
+      product_name: review.product_name ?? product.name,
+      product_image_url: review.product_image_url ?? product.imageSrc,
+    }));
+  });
+};
+
 const mapNotification = (item: ApiRecord): NotificationItem => ({
   id: String(item.id ?? item.created_at ?? Math.random()),
   title: String(item.title ?? item.type ?? "Notification"),
@@ -167,6 +209,7 @@ interface BrandApiState {
   reviews: ApiRecord[];
   customers: ApiRecord[];
   analyticsOverview: ApiRecord | null;
+  analyticsRebatesSummary: ApiRecord | null;
   analyticsCampaigns: ApiRecord[];
   analyticsProducts: ApiRecord[];
   members: ApiRecord[];
@@ -222,8 +265,8 @@ interface BrandApiState {
     isActive?: boolean;
   }) => Promise<void>;
   approveReviewQueueItem: (itemId: string) => Promise<void>;
-  declineReviewQueueItem: (itemId: string, reason: string) => Promise<void>;
-  updateBrandProfile: (body: ApiRecord) => Promise<void>;
+  declineReviewQueueItem: (itemId: string, reason: string) => Promise<ApiRecord>;
+  updateBrandProfile: (body: ApiRecord | FormData) => Promise<void>;
   inviteMember: (email: string, role: string) => Promise<void>;
   removeMember: (membershipId: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
@@ -252,6 +295,7 @@ export const useBrandApiStore = create<BrandApiState>()(
       reviews: [],
       customers: [],
       analyticsOverview: null,
+      analyticsRebatesSummary: null,
       analyticsCampaigns: [],
       analyticsProducts: [],
       members: [],
@@ -268,15 +312,33 @@ export const useBrandApiStore = create<BrandApiState>()(
           });
           tokenStorage.set(tokens.access, tokens.refresh);
           const profile = tokens.user || (await nibblApi.me());
+          if (isPlatformAdminProfile(profile)) {
+            tokenStorage.clear();
+            set({ accessToken: null, refreshToken: null, profile: null });
+            throw new Error(brandAccessError);
+          }
+
+          let submittedApplicationDraft = false;
           try {
-            await submitSavedApplicationDraft();
+            submittedApplicationDraft = await submitSavedApplicationDraft();
           } catch {
             // Email verification or approval gating can block this until a later login.
+          }
+          const applicationsResponse = await optionalRequest(
+            () => apiClient.request<unknown>(backendApi.brand.applications),
+            []
+          );
+          const brandApplications = listResults(applicationsResponse);
+          if (!isBrandProfile(profile) && !submittedApplicationDraft && !brandApplications.length) {
+            tokenStorage.clear();
+            set({ accessToken: null, refreshToken: null, profile: null });
+            throw new Error(brandAccessError);
           }
           set({
             accessToken: tokens.access,
             refreshToken: tokens.refresh,
             profile,
+            brandApplications,
             status: "success",
           });
         } catch (error) {
@@ -329,13 +391,26 @@ export const useBrandApiStore = create<BrandApiState>()(
       loadWorkspace: async () => {
         set({ status: "loading", error: null });
         try {
-          const [profile, brandsResponse, applicationsResponse, notificationsResponse] = await Promise.all([
-            networkRetry(() => nibblApi.me()),
+          const profile = await networkRetry(() => nibblApi.me());
+          if (isPlatformAdminProfile(profile)) {
+            await get().logout();
+            set({ status: "error", error: brandAccessError });
+            return;
+          }
+
+          const applicationsResponse = await optionalRequest(
+            () => apiClient.request<unknown>(backendApi.brand.applications),
+            []
+          );
+          const brandApplications = listResults(applicationsResponse);
+          if (!isBrandProfile(profile) && !brandApplications.length) {
+            await get().logout();
+            set({ status: "error", error: brandAccessError });
+            return;
+          }
+
+          const [brandsResponse, notificationsResponse] = await Promise.all([
             networkRetry(() => apiClient.request<unknown>(backendApi.brand.brands)),
-            optionalRequest(
-              () => apiClient.request<unknown>(backendApi.brand.applications),
-              []
-            ),
             optionalRequest(() => nibblApi.notifications({ unread: true }), []),
           ]);
           const brands = listResults(brandsResponse);
@@ -343,7 +418,7 @@ export const useBrandApiStore = create<BrandApiState>()(
           set({
             profile,
             brands,
-            brandApplications: listResults(applicationsResponse),
+            brandApplications,
             selectedBrandId: selectedBrandId || null,
             notifications: listResults(notificationsResponse).map(mapNotification),
           });
@@ -364,9 +439,9 @@ export const useBrandApiStore = create<BrandApiState>()(
           reviewCampaigns,
           redemptions,
           reviewQueue,
-          reviews,
           customers,
           analyticsOverview,
+          analyticsRebatesSummary,
           analyticsCampaigns,
           analyticsProducts,
           members,
@@ -380,31 +455,40 @@ export const useBrandApiStore = create<BrandApiState>()(
             optionalRequest(() => apiClient.request<unknown>(backendApi.brand.reviewCampaigns(brandId)), []),
             optionalRequest(() => apiClient.request<unknown>(backendApi.brand.redemptions(brandId)), []),
             optionalRequest(() => apiClient.request<unknown>(backendApi.brand.reviewQueue(brandId)), []),
-            optionalRequest(() => apiClient.request<unknown>(backendApi.brand.reviews(brandId)), []),
             optionalRequest(() => apiClient.request<unknown>(backendApi.brand.customers(brandId)), []),
             optionalRequest(() => apiClient.request<ApiRecord>(backendApi.brand.analyticsOverview(brandId)), {}),
+            optionalRequest(
+              () =>
+                apiClient.request<ApiRecord>(backendApi.brand.analyticsRebatesSummary(brandId), {
+                  query: { period: "30d" },
+                }),
+              {}
+            ),
             optionalRequest(() => apiClient.request<unknown>(backendApi.brand.analyticsCampaigns(brandId)), []),
             optionalRequest(() => apiClient.request<unknown>(backendApi.brand.analyticsProducts(brandId)), []),
             optionalRequest(() => apiClient.request<unknown>(backendApi.brand.members(brandId)), []),
           ]);
+        const mappedProducts = listResults(products).map((product, index) =>
+          mapProduct(
+            product,
+            index,
+            String(brand.legal_name ?? brand.name ?? brand.brand_name ?? "")
+          )
+        );
+        const reviews = await loadReviewsForProducts(mappedProducts);
         set({
           brand,
           wallet,
           walletTransactions: listResults(walletTransactions),
-          products: listResults(products).map((product, index) =>
-            mapProduct(
-              product,
-              index,
-              String(brand.legal_name ?? brand.name ?? brand.brand_name ?? "")
-            )
-          ),
+          products: mappedProducts,
           campaigns: listResults(campaigns),
           reviewCampaigns: listResults(reviewCampaigns),
           redemptions: listResults(redemptions),
           reviewQueue: listResults(reviewQueue),
-          reviews: listResults(reviews),
+          reviews,
           customers: listResults(customers),
           analyticsOverview,
+          analyticsRebatesSummary,
           analyticsCampaigns: listResults(analyticsCampaigns),
           analyticsProducts: listResults(analyticsProducts),
           members: listResults(members),
@@ -676,13 +760,14 @@ export const useBrandApiStore = create<BrandApiState>()(
       declineReviewQueueItem: async (itemId, reason) => {
         const brandId = get().selectedBrandId;
         if (!brandId) throw new Error("Select a brand before declining reviews.");
-        await apiClient.request(backendApi.brand.declineReviewQueueItem(brandId, itemId), {
+        const receipt = await apiClient.request<ApiRecord>(backendApi.brand.declineReviewQueueItem(brandId, itemId), {
           body: { reason },
         });
         const reviewQueue = await apiClient.request<unknown>(
           backendApi.brand.reviewQueue(brandId)
         );
         set({ reviewQueue: listResults(reviewQueue) });
+        return receipt;
       },
       updateBrandProfile: async (body) => {
         const brandId = get().selectedBrandId;
@@ -691,7 +776,12 @@ export const useBrandApiStore = create<BrandApiState>()(
           backendApi.brand.updateBrand(brandId),
           { body }
         );
-        set({ brand });
+        set((state) => ({
+          brand,
+          brands: state.brands.map((item) =>
+            String(item.id ?? "") === brandId ? brand : item
+          ),
+        }));
       },
       inviteMember: async (email, role) => {
         const brandId = get().selectedBrandId;
@@ -763,6 +853,7 @@ export const useBrandApiStore = create<BrandApiState>()(
           reviews: [],
           customers: [],
           analyticsOverview: null,
+          analyticsRebatesSummary: null,
           analyticsCampaigns: [],
           analyticsProducts: [],
           members: [],

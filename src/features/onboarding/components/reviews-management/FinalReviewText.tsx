@@ -2,8 +2,8 @@
 
 interface FinalReviewTextProps {
   reviewText: string;
-  onApprove: () => void;
-  onRequestRevision: () => void;
+  onApprove?: () => void;
+  onRequestRevision?: () => void;
 }
 
 export default function FinalReviewText({
@@ -29,25 +29,31 @@ export default function FinalReviewText({
 
       {/* Paragraph Body */}
       <div className="text-sm text-[#131B2E] leading-[23px] py-1 font-medium">
-        &quot;{reviewText || "I'm usually skeptical of decaf options, but Nibbl's Zen Mode No-Caf really delivered. It has a rich, bold flavor profile that mirrors high-quality arabica beans without any of the jitteriness. It's become my go-to evening routine for winding down while still enjoying the ritual of coffee."}&quot;
+        &quot;{reviewText}&quot;
       </div>
 
       {/* Footer Separator & Controls */}
-      <div className="border-t border-[#C5C5D9]/10 pt-4 flex flex-row justify-end items-center gap-4 mt-2">
-        <button
-          onClick={onRequestRevision}
-          className="text-xs font-bold text-[#454656] hover:underline cursor-pointer bg-transparent border-none"
-        >
-          Request Revision
-        </button>
-        
-        <button
-          onClick={onApprove}
-          className="px-6 h-9 bg-[#001BD2] hover:bg-blue-700 text-white text-xs font-bold rounded-full transition-colors cursor-pointer border-none flex items-center justify-center shadow-sm"
-        >
-          Approve & Publish
-        </button>
-      </div>
+      {(onRequestRevision || onApprove) && (
+        <div className="border-t border-[#C5C5D9]/10 pt-4 flex flex-row justify-end items-center gap-4 mt-2">
+          {onRequestRevision && (
+            <button
+              onClick={onRequestRevision}
+              className="text-xs font-bold text-[#454656] hover:underline cursor-pointer bg-transparent border-none"
+            >
+              Request Revision
+            </button>
+          )}
+
+          {onApprove && (
+            <button
+              onClick={onApprove}
+              className="px-6 h-9 bg-[#001BD2] hover:bg-blue-700 text-white text-xs font-bold rounded-full transition-colors cursor-pointer border-none flex items-center justify-center shadow-sm"
+            >
+              Approve & Publish
+            </button>
+          )}
+        </div>
+      )}
 
     </div>
   );

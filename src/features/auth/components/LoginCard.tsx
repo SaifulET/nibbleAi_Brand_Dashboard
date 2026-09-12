@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,12 +11,18 @@ import { useBrandApiStore } from "@/stores/useBrandApiStore";
 export default function LoginCard() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login, error, status } = useBrandApiStore();
+  const { login, error, status, accessToken, refreshToken } = useBrandApiStore();
   const [email, setEmail] = useState(searchParams.get("email") || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const verified = searchParams.get("verified") === "1";
+
+  useEffect(() => {
+    if (accessToken || refreshToken) {
+      router.replace("/onboarding");
+    }
+  }, [accessToken, refreshToken, router]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

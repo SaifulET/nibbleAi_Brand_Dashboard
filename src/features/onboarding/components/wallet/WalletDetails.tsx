@@ -33,6 +33,12 @@ export default function WalletDetails() {
     const matchesStatus = statusFilter === "Status" || tx.status === statusFilter;
     return matchesType && matchesStatus;
   });
+  const itemsPerPage = 8;
+  const totalPages = Math.max(1, Math.ceil(filteredTx.length / itemsPerPage));
+  const currentPage = Math.min(activePage, totalPages);
+  const pageStart = (currentPage - 1) * itemsPerPage;
+  const paginatedTx = filteredTx.slice(pageStart, pageStart + itemsPerPage);
+  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
 
   return (
     <div className="flex flex-col gap-8 w-full text-left font-manrope">
@@ -110,7 +116,7 @@ export default function WalletDetails() {
                   </td>
                 </tr>
               ) : (
-                filteredTx.map((tx) => (
+                paginatedTx.map((tx) => (
                   <tr key={tx.id} className="border-b border-[#C5C5D9]/10 hover:bg-[#F2F3FF]/30 text-sm text-[#454656] transition-colors">
                     <td className="p-4 text-left flex flex-col gap-0.5">
                       <span className="font-bold text-[#131B2E]">{tx.date}</span>
@@ -145,17 +151,37 @@ export default function WalletDetails() {
 
         <div className="bg-[#FAF8FF] px-6 py-4 border-t border-[#C5C5D9]/10 flex flex-wrap justify-between items-center gap-4">
           <span className="text-xs font-semibold text-[#454656]">
-            Showing 1-{filteredTx.length} of {filteredTx.length} transactions
+            Showing {paginatedTx.length ? pageStart + 1 : 0}-
+            {Math.min(pageStart + paginatedTx.length, filteredTx.length)} of {filteredTx.length} transactions
           </span>
           <div className="flex items-center gap-1.5">
-            <button onClick={() => activePage > 1 && setActivePage(activePage - 1)} className="w-8 h-8 rounded-lg bg-[#FAF8FF] hover:bg-slate-100 text-slate-400 border-none cursor-pointer flex items-center justify-center">
-              Prev
+            <button
+              disabled={currentPage === 1}
+              onClick={() => setActivePage((value) => Math.max(1, value - 1))}
+              className="w-8 h-8 rounded-lg bg-[#FAF8FF] hover:bg-slate-100 text-slate-400 border-none cursor-pointer flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &lt;
             </button>
-            <button className="w-8 h-8 rounded-lg border-none cursor-pointer flex items-center justify-center font-bold text-xs bg-[#001BD2] text-white">
-              1
-            </button>
-            <button onClick={() => setActivePage(activePage + 1)} className="w-8 h-8 rounded-lg bg-[#FAF8FF] hover:bg-slate-100 text-slate-700 border-none cursor-pointer flex items-center justify-center">
-              Next
+            {pageNumbers.map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                onClick={() => setActivePage(pageNumber)}
+                className={`w-8 h-8 rounded-lg border-none cursor-pointer flex items-center justify-center font-bold text-xs ${
+                  currentPage === pageNumber
+                    ? "bg-[#001BD2] text-white"
+                    : "bg-[#FAF8FF] hover:bg-slate-100 text-slate-700"
+                }`}
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              disabled={currentPage === totalPages}
+              onClick={() => setActivePage((value) => Math.min(totalPages, value + 1))}
+              className="w-8 h-8 rounded-lg bg-[#FAF8FF] hover:bg-slate-100 text-slate-700 border-none cursor-pointer flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &gt;
             </button>
           </div>
         </div>

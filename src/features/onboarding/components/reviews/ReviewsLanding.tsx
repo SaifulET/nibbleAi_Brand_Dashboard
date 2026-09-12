@@ -21,13 +21,19 @@ interface ReviewsLandingProps {
 }
 
 export default function ReviewsLanding({ campaigns, onCreateNew, onViewDetail, onReviewManagement }: ReviewsLandingProps) {
-  const [activeTab, setActiveTab] = useState("Overview");
+  const [page, setPage] = useState(1);
   const analyticsOverview = useBrandApiStore((state) => state.analyticsOverview);
   const spend = (analyticsOverview?.spend || {}) as Record<string, unknown>;
   const totalReviews = toNumber(analyticsOverview?.reviews);
   const reviewSpend = toNumber(spend.review_reward) + toNumber(spend.review_fee);
   const costPerReview = totalReviews ? reviewSpend / totalReviews : 0;
   const dailyBudget = campaigns.reduce((sum, campaign) => sum + campaign.spend, 0);
+  const itemsPerPage = 5;
+  const totalPages = Math.max(1, Math.ceil(campaigns.length / itemsPerPage));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * itemsPerPage;
+  const paginatedCampaigns = campaigns.slice(pageStart, pageStart + itemsPerPage);
+  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
 
   return (
     <div className="flex flex-col gap-8 w-full animate-slide-up text-left font-manrope">
@@ -135,21 +141,6 @@ export default function ReviewsLanding({ campaigns, onCreateNew, onViewDetail, o
         ℹ️ All activity is based on verified purchases from submitted receipts.
       </span>
 
-      {/* Secondary Tab Navigation */}
-      <div className="flex gap-8 items-center border-b border-slate-100 w-full mt-2 font-jakarta">
-        {["Overview", "QR Assets"].map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`pb-3 text-sm font-bold border-b-2 transition-all cursor-pointer ${
-              activeTab === tab ? "border-[#001BD2] text-[#001BD2]" : "border-transparent text-slate-400 hover:text-slate-600"
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-
       {/* Table grid */}
       <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col gap-4 w-full">
         <div className="flex justify-between items-center">
@@ -170,7 +161,7 @@ export default function ReviewsLanding({ campaigns, onCreateNew, onViewDetail, o
               </tr>
             </thead>
             <tbody>
-              {campaigns.map((camp) => (
+              {paginatedCampaigns.map((camp) => (
                 <tr
                   key={camp.id}
                   onClick={() => onViewDetail(camp)}
@@ -207,41 +198,55 @@ export default function ReviewsLanding({ campaigns, onCreateNew, onViewDetail, o
                   </td>
                 </tr>
               ))}
+              {paginatedCampaigns.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-sm font-semibold text-slate-400">
+                    No review data is available yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
-      </div>
 
-      {/* Campaign Distribution Card */}
-      <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col gap-6 w-full">
-        <div>
-          <h3 className="text-base font-bold text-[#131B2E]">Campaign Distribution</h3>
-          <p className="text-xs text-slate-400 font-medium mt-0.5">Review volume spread across active geographic zones and user segments.</p>
-        </div>
-
-        <div className="flex gap-8 items-center mt-2 border-b border-slate-50 pb-4">
-          <div className="flex flex-col text-left">
-            <span className="text-2xl font-extrabold text-[#001BD2]">64%</span>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">North America</span>
+        <div className="flex justify-between items-center px-2 pt-2 font-manrope">
+          <span className="text-xs font-semibold text-[#454656]">
+            Showing {paginatedCampaigns.length ? pageStart + 1 : 0} -{" "}
+            {Math.min(pageStart + paginatedCampaigns.length, campaigns.length)} of{" "}
+            {campaigns.length} items
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              disabled={currentPage === 1}
+              className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &lt;
+            </button>
+            {pageNumbers.map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                onClick={() => setPage(pageNumber)}
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs font-bold ${
+                  currentPage === pageNumber
+                    ? "bg-[#001BD2] text-white border-[#001BD2]"
+                    : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+              disabled={currentPage === totalPages}
+              className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &gt;
+            </button>
           </div>
-          <div className="flex flex-col text-left">
-            <span className="text-2xl font-extrabold text-[#004956]">22%</span>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Europe</span>
-          </div>
-        </div>
-
-        {/* Stylized Bar Charts representing geographic trends */}
-        <div className="bg-[#F2F3FF] p-6 rounded-2xl flex items-end justify-between h-[120px] w-full max-w-[600px] gap-2">
-          {[38.39, 57.59, 43.19, 76.8, 67.19, 91.19, 81.59].map((height, idx) => (
-            <div
-              key={idx}
-              className="bg-[#001BD2] rounded-t-lg transition-all duration-300 w-full"
-              style={{
-                height: `${height}%`,
-                opacity: 0.2 + idx * 0.1,
-              }}
-            ></div>
-          ))}
         </div>
       </div>
       

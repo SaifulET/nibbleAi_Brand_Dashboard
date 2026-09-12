@@ -1,62 +1,106 @@
 "use client";
 
-import { Shield, ShoppingCart, MessageSquare, Calendar, Globe, MapPin } from "lucide-react";
+import { useState } from "react";
+import { Clock, DollarSign, Shield, Users } from "lucide-react";
 import { useBrandApiStore } from "@/stores/useBrandApiStore";
-import { formatInteger, formatMoney, titleCase, toNumber } from "../../utils/backendMappers";
+import {
+  formatInteger,
+  formatMinutes,
+  formatMoney,
+  formatPercent,
+  formatSignedPercent,
+  hasBackendValue,
+  titleCase,
+  toNumber,
+} from "../../utils/backendMappers";
 
 export default function AnalyticsRebates() {
+  const [page, setPage] = useState(1);
   const campaigns = useBrandApiStore((state) => state.analyticsCampaigns);
-  const totals = campaigns.reduce<{
-    reservations: number;
-    approvals: number;
-    redemptions: number;
-    spend: number;
-  }>(
-    (acc, campaign) => ({
-      reservations: acc.reservations + toNumber(campaign.reservations),
-      approvals: acc.approvals + toNumber(campaign.approvals),
-      redemptions: acc.redemptions + toNumber(campaign.redemptions),
-      spend: acc.spend + toNumber(campaign.total_spend),
-    }),
-    { reservations: 0, approvals: 0, redemptions: 0, spend: 0 }
-  );
-  const claimRate = totals.reservations ? (totals.approvals / totals.reservations) * 100 : 0;
-  const costPerPurchase = totals.approvals ? totals.spend / totals.approvals : 0;
-  const costPerRedemption = totals.redemptions ? totals.spend / totals.redemptions : 0;
+  const rebatesSummary = useBrandApiStore((state) => state.analyticsRebatesSummary);
+  const summaryCards = [
+    {
+      title: "Total Cashback",
+      val: formatMoney(rebatesSummary?.total_cashback, { compact: true }),
+      trend: rebatesSummary?.total_cashback_change_percent,
+      icon: <DollarSign className="w-5 h-5 text-[#454656]" />,
+      show: hasBackendValue(rebatesSummary?.total_cashback),
+    },
+    {
+      title: "Redemption Rate",
+      val: formatPercent(rebatesSummary?.redemption_rate),
+      trend: rebatesSummary?.redemption_rate_change_percent,
+      icon: <Shield className="w-5 h-5 text-[#454656]" />,
+      show: hasBackendValue(rebatesSummary?.redemption_rate),
+    },
+    {
+      title: "Avg. Claim Time",
+      val: formatMinutes(rebatesSummary?.avg_claim_time_minutes),
+      trend: rebatesSummary?.avg_claim_time_change_percent,
+      icon: <Clock className="w-5 h-5 text-[#454656]" />,
+      show: hasBackendValue(rebatesSummary?.avg_claim_time_minutes),
+    },
+    {
+      title: "Active Users",
+      val: formatInteger(rebatesSummary?.active_users),
+      trend: rebatesSummary?.active_users_change_percent,
+      icon: <Users className="w-5 h-5 text-[#454656]" />,
+      show: hasBackendValue(rebatesSummary?.active_users),
+    },
+  ].filter((card) => card.show);
+  const hasPerformanceChange = hasBackendValue(rebatesSummary?.performance_change_percent);
+  const hasBudgetSavings = hasBackendValue(rebatesSummary?.budget_savings);
+  const itemsPerPage = 8;
+  const totalPages = Math.max(1, Math.ceil(campaigns.length / itemsPerPage));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * itemsPerPage;
+  const paginatedCampaigns = campaigns.slice(pageStart, pageStart + itemsPerPage);
+  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
 
   return (
     <div className="flex flex-col gap-8 w-full text-left font-manrope animate-slide-up">
-      <div className="flex flex-row flex-wrap items-center gap-3 w-full">
-        <div className="bg-white border border-[#C5C5D9]/15 rounded-full px-4 py-2.5 flex items-center gap-2 shadow-sm text-xs font-bold text-[#454656]">
-          <Calendar className="w-3.5 h-3.5 text-[#001BD2]" />
-          <span>All Time</span>
+      {(hasPerformanceChange || hasBudgetSavings) && (
+        <div className="bg-white border border-[#C5C5D9]/15 rounded-3xl p-6 shadow-sm">
+          <p className="text-xs font-bold text-[#454656]/60 uppercase tracking-wider">Last 30 days</p>
+          <p className="mt-2 text-sm font-semibold text-[#454656]">
+            {hasPerformanceChange && (
+              <>
+                Performance is{" "}
+                <span className={toNumber(rebatesSummary?.performance_change_percent) >= 0 ? "text-[#059669]" : "text-[#BA1A1A]"}>
+                  {formatPercent(Math.abs(toNumber(rebatesSummary?.performance_change_percent)))}{" "}
+                  {String(rebatesSummary?.performance_change_label || "better")}
+                </span>{" "}
+                than the previous period.
+              </>
+            )}
+            {hasBudgetSavings && (
+              <>
+                {" "}Budget savings:{" "}
+                <span className="text-[#131B2E]">{formatMoney(rebatesSummary?.budget_savings)}</span>.
+              </>
+            )}
+          </p>
         </div>
-        <div className="bg-white border border-[#C5C5D9]/15 rounded-full px-4 py-2.5 flex items-center gap-2 shadow-sm text-xs font-bold text-[#454656]">
-          <Globe className="w-3.5 h-3.5 text-[#001BD2]" />
-          <span>Campaign Segment</span>
-        </div>
-        <div className="bg-white border border-[#C5C5D9]/15 rounded-full px-4 py-2.5 flex items-center gap-2 shadow-sm text-xs font-bold text-[#454656]">
-          <MapPin className="w-3.5 h-3.5 text-[#001BD2]" />
-          <span>All Locations</span>
-        </div>
-      </div>
+      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full items-stretch">
-        {[
-          { title: "Claim Rate", val: `${claimRate.toFixed(1)}%`, icon: <Shield className="w-5 h-5 text-[#454656]" /> },
-          { title: "Cost Per Purchase", val: formatMoney(costPerPurchase), icon: <ShoppingCart className="w-5 h-5 text-[#454656]" /> },
-          { title: "Cost Per Redemption", val: formatMoney(costPerRedemption), icon: <MessageSquare className="w-5 h-5 text-[#454656]" /> },
-        ].map((kpi) => (
-          <div key={kpi.title} className="bg-white border border-[#C5C5D9]/15 shadow-sm rounded-3xl p-6 flex flex-col justify-between text-left min-h-[154px]">
-            <div className="flex justify-between items-start gap-4">
-              <div className="w-10 h-10 bg-[#E2E7FF] rounded-2xl flex items-center justify-center flex-shrink-0">{kpi.icon}</div>
-              <span className="text-[10px] font-bold text-[#454656] tracking-[1.2px] uppercase mt-2">{kpi.title}</span>
+      {summaryCards.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 w-full items-stretch">
+          {summaryCards.map((kpi) => (
+            <div key={kpi.title} className="bg-white border border-[#C5C5D9]/15 shadow-sm rounded-3xl p-6 flex flex-col justify-between text-left min-h-[154px]">
+              <div className="flex justify-between items-start gap-4">
+                <div className="w-10 h-10 bg-[#E2E7FF] rounded-2xl flex items-center justify-center flex-shrink-0">{kpi.icon}</div>
+                {hasBackendValue(kpi.trend) && (
+                  <span className={`${toNumber(kpi.trend) >= 0 ? "text-[#059669] bg-[#ECFDF5]" : "text-[#BA1A1A] bg-[#FEF2F2]"} text-[10px] font-bold px-2 py-0.5 rounded-full`}>
+                    {formatSignedPercent(kpi.trend)}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] font-bold text-[#454656] tracking-[1.2px] uppercase mt-5">{kpi.title}</span>
+              <h3 className="font-jakarta font-extrabold text-3xl text-[#131B2E] mt-2 tracking-tight">{kpi.val}</h3>
             </div>
-            <h3 className="font-jakarta font-extrabold text-3xl text-[#131B2E] mt-4 tracking-tight">{kpi.val}</h3>
-          </div>
-        ))}
-      </div>
-
+          ))}
+        </div>
+      )}
       <div className="w-full bg-white border border-slate-100 shadow-sm rounded-3xl overflow-hidden flex flex-col">
         <div className="px-8 py-5 border-b border-[#C5C5D9]/10 bg-white">
           <h3 className="font-jakarta font-bold text-lg text-[#131B2E]">Detailed Campaign Performance</h3>
@@ -74,7 +118,7 @@ export default function AnalyticsRebates() {
               </tr>
             </thead>
             <tbody>
-              {campaigns.map((row) => {
+              {paginatedCampaigns.map((row) => {
                 const status = titleCase(row.status);
                 const redemptions = toNumber(row.redemptions);
                 const spend = toNumber(row.total_spend);
@@ -99,7 +143,7 @@ export default function AnalyticsRebates() {
                   </tr>
                 );
               })}
-              {campaigns.length === 0 && (
+              {paginatedCampaigns.length === 0 && (
                 <tr>
                   <td colSpan={6} className="p-10 text-center text-sm font-semibold text-slate-400">
                     No campaign analytics yet.
@@ -108,6 +152,45 @@ export default function AnalyticsRebates() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-8 py-5 border-t border-[#C5C5D9]/10 bg-[#FAF8FF] flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-semibold text-[#454656]">
+          <span>
+            Showing {paginatedCampaigns.length ? pageStart + 1 : 0} -{" "}
+            {Math.min(pageStart + paginatedCampaigns.length, campaigns.length)} of{" "}
+            {campaigns.length} campaigns
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              disabled={currentPage === 1}
+              className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &lt;
+            </button>
+            {pageNumbers.map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                onClick={() => setPage(pageNumber)}
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs font-bold ${
+                  currentPage === pageNumber
+                    ? "bg-[#001BD2] text-white border-[#001BD2]"
+                    : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+              disabled={currentPage === totalPages}
+              className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &gt;
+            </button>
+          </div>
         </div>
       </div>
     </div>

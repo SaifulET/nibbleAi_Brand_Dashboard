@@ -457,6 +457,11 @@ export const backendApi = {
       path: `/brands/${brandId}/redemptions/`,
       auth: true,
     }),
+    redemptionDetail: (brandId: string, redemptionId: string): ApiEndpoint => ({
+      method: "GET",
+      path: `/brands/${brandId}/redemptions/${redemptionId}/`,
+      auth: true,
+    }),
     reviewCampaigns: (brandId: string): ApiEndpoint => ({
       method: "GET",
       path: `/brands/${brandId}/review-campaigns/`,
@@ -545,6 +550,11 @@ export const backendApi = {
     analyticsOverview: (brandId: string): ApiEndpoint => ({
       method: "GET",
       path: `/brands/${brandId}/analytics/overview/`,
+      auth: true,
+    }),
+    analyticsRebatesSummary: (brandId: string): ApiEndpoint => ({
+      method: "GET",
+      path: `/brands/${brandId}/analytics/rebates/summary/`,
       auth: true,
     }),
     analyticsCampaigns: (brandId: string): ApiEndpoint => ({

@@ -18,6 +18,20 @@ export const formatMoney = (value: unknown, options?: { compact?: boolean }) => 
 export const formatInteger = (value: unknown) =>
   new Intl.NumberFormat("en-US").format(toNumber(value));
 
+export const hasBackendValue = (value: unknown) =>
+  value !== null && value !== undefined && value !== "";
+
+export const formatPercent = (value: unknown) =>
+  `${toNumber(value).toFixed(1)}%`;
+
+export const formatSignedPercent = (value: unknown) => {
+  const numeric = toNumber(value);
+  return `${numeric > 0 ? "+" : ""}${numeric.toFixed(1)}%`;
+};
+
+export const formatMinutes = (value: unknown) =>
+  `${formatInteger(value)}m`;
+
 export const formatDate = (value: unknown) => {
   if (typeof value !== "string" || !value) return "";
   const date = new Date(value);

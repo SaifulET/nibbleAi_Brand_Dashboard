@@ -24,6 +24,13 @@ interface CustomerLedgerProps {
 
 export default function CustomerLedger({ customers, onSelectCustomer, onToggleSuspend }: CustomerLedgerProps) {
   const [activePage, setActivePage] = useState(1);
+  const itemsPerPage = 8;
+  const totalPages = Math.max(1, Math.ceil(customers.length / itemsPerPage));
+  const currentPage = Math.min(activePage, totalPages);
+  const pageStart = (currentPage - 1) * itemsPerPage;
+  const paginatedCustomers = customers.slice(pageStart, pageStart + itemsPerPage);
+  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
+
   return (
     <div className="w-full bg-white border border-[#C5C5D9]/10 shadow-[0px_19px_24px_-4px_rgba(19,27,46,0.05)] rounded-[20px] overflow-hidden flex flex-col font-manrope">
       
@@ -60,7 +67,7 @@ export default function CustomerLedger({ customers, onSelectCustomer, onToggleSu
             </tr>
           </thead>
           <tbody>
-            {customers.map((c) => (
+            {paginatedCustomers.map((c) => (
               <tr key={c.id} className="border-b border-[#C5C5D9]/10 hover:bg-[#F2F3FF]/30 transition-colors text-sm text-[#454656]">
                 <td className="p-5 text-left">
                   <div className="flex items-center gap-3">
@@ -98,16 +105,33 @@ export default function CustomerLedger({ customers, onSelectCustomer, onToggleSu
                 </td>
               </tr>
             ))}
+            {paginatedCustomers.length === 0 && (
+              <tr>
+                <td colSpan={7} className="p-10 text-center text-sm font-semibold text-slate-400">
+                  No customers available.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
 
       {/* Pagination Footer */}
       <div className="bg-[#FAF8FF] px-8 py-4 border-t border-[#C5C5D9]/10 flex flex-wrap justify-between items-center gap-4">
-        <span className="text-xs font-semibold text-[#454656]">Showing 1 to {customers.length} of {customers.length} members</span>
+        <span className="text-xs font-semibold text-[#454656]">
+          Showing {paginatedCustomers.length ? pageStart + 1 : 0} to{" "}
+          {Math.min(pageStart + paginatedCustomers.length, customers.length)} of{" "}
+          {customers.length} members
+        </span>
         <div className="flex items-center gap-1.5">
-          <button onClick={() => activePage > 1 && setActivePage(activePage - 1)} className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 cursor-pointer flex items-center justify-center">◀</button>
-          {[1, 2, 3].map(page => (
+          <button
+            disabled={currentPage === 1}
+            onClick={() => setActivePage((value) => Math.max(1, value - 1))}
+            className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 cursor-pointer flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            &lt;
+          </button>
+          {pageNumbers.map(page => (
             <button
               key={page}
               onClick={() => setActivePage(page)}
@@ -118,7 +142,13 @@ export default function CustomerLedger({ customers, onSelectCustomer, onToggleSu
               {page}
             </button>
           ))}
-          <button onClick={() => activePage < 3 && setActivePage(activePage + 1)} className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 cursor-pointer flex items-center justify-center">▶</button>
+          <button
+            disabled={currentPage === totalPages}
+            onClick={() => setActivePage((value) => Math.min(totalPages, value + 1))}
+            className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 cursor-pointer flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            &gt;
+          </button>
         </div>
       </div>
 

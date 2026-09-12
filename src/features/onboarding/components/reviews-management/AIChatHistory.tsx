@@ -6,25 +6,13 @@ interface ChatMessage {
   text: string;
 }
 
-const mockChatHistory: ChatMessage[] = [
-  {
-    id: "m1",
-    sender: "assistant",
-    text: "Hi Marcus! How was the Zen Mode No-Caf? Did it help you unwind?",
-  },
-  {
-    id: "m2",
-    sender: "shopper",
-    text: "Actually yes, it was surprisingly good. I usually need caffeine but this tasted like real coffee.",
-  },
-  {
-    id: "m3",
-    sender: "assistant",
-    text: "That's great! How would you describe the flavor profile?",
-  },
-];
+interface AIChatHistoryProps {
+  messages: ChatMessage[];
+}
 
-export default function AIChatHistory() {
+export default function AIChatHistory({ messages }: AIChatHistoryProps) {
+  if (messages.length === 0) return null;
+
   return (
     <div className="w-full lg:w-[410px] bg-white shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-2xl p-6 flex flex-col gap-4 font-manrope text-left border border-[#C5C5D9]/10 flex-grow">
       {/* Title */}
@@ -37,7 +25,7 @@ export default function AIChatHistory() {
 
       {/* Messages List */}
       <div className="flex flex-col gap-4 flex-grow overflow-y-auto max-h-[220px] pr-1">
-        {mockChatHistory.map((m) => {
+        {messages.map((m) => {
           const isAssistant = m.sender === "assistant";
           return (
             <div

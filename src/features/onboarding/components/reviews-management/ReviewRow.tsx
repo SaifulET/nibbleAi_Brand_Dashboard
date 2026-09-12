@@ -15,16 +15,26 @@ interface ReviewItem {
   reward: string;
   status: "Approved" | "Pending Approval";
   reviewText: string;
+  chatMessages: { id: string; sender: "assistant" | "shopper"; text: string }[];
 }
 
 interface ReviewRowProps {
   review: ReviewItem;
   isExpanded: boolean;
   onToggleExpand: () => void;
-  onApprove: () => void;
+  onApprove?: () => void;
+  showReward: boolean;
 }
 
-export default function ReviewRow({ review, isExpanded, onToggleExpand, onApprove }: ReviewRowProps) {
+export default function ReviewRow({
+  review,
+  isExpanded,
+  onToggleExpand,
+  onApprove,
+  showReward,
+}: ReviewRowProps) {
+  const columnCount = showReward ? 6 : 5;
+
   return (
     <>
       {/* Regular Row */}
@@ -42,7 +52,9 @@ export default function ReviewRow({ review, isExpanded, onToggleExpand, onApprov
           </div>
           <div className="flex flex-col leading-tight">
             <span className="font-bold text-[#131B2E]">{review.customerName}</span>
-            <span className="text-xs text-[#454656]/70 mt-0.5">{review.customerEmail}</span>
+            {review.customerEmail && (
+              <span className="text-xs text-[#454656]/70 mt-0.5">{review.customerEmail}</span>
+            )}
           </div>
         </td>
 
@@ -69,12 +81,14 @@ export default function ReviewRow({ review, isExpanded, onToggleExpand, onApprov
         </td>
 
         {/* Reward Column */}
-        <td className="p-6 text-left">
-          <div className="flex items-center gap-1 bg-[#F0FDF4] text-[#15803D] text-[11px] font-bold px-2.5 py-1 rounded-full uppercase w-fit tracking-wider">
-            <span className="w-1.5 h-1.5 bg-[#15803D] rounded-full"></span>
-            {review.reward}
-          </div>
-        </td>
+        {showReward && (
+          <td className="p-6 text-left">
+            <div className="flex items-center gap-1 bg-[#F0FDF4] text-[#15803D] text-[11px] font-bold px-2.5 py-1 rounded-full uppercase w-fit tracking-wider">
+              <span className="w-1.5 h-1.5 bg-[#15803D] rounded-full"></span>
+              {review.reward}
+            </div>
+          </td>
+        )}
 
         {/* Moderation Expand/Collapse Controls */}
         <td className="p-6 text-right">
@@ -92,13 +106,12 @@ export default function ReviewRow({ review, isExpanded, onToggleExpand, onApprov
       {/* Expanded Row Box */}
       {isExpanded && (
         <tr className="bg-[#001BD2]/5 border-b border-[#C5C5D9]/10">
-          <td colSpan={6} className="p-6">
+          <td colSpan={columnCount} className="p-6">
             <div className="flex flex-col lg:flex-row gap-6 w-full items-stretch justify-center max-w-[900px] mx-auto">
-              <AIChatHistory />
+              <AIChatHistory messages={review.chatMessages} />
               <FinalReviewText
                 reviewText={review.reviewText}
                 onApprove={onApprove}
-                onRequestRevision={() => alert("Revision requested for AI-generated text.")}
               />
             </div>
           </td>

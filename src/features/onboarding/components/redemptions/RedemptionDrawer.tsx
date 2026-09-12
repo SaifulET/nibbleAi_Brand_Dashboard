@@ -18,6 +18,12 @@ interface RedemptionItem {
   claimedTierValue: string;
   submittedDate: string;
   submittedTime: string;
+  receiptId?: string;
+  receiptImageUrl?: string;
+  receiptMerchant?: string;
+  receiptPurchasedAt?: string;
+  receiptTotal?: string;
+  receiptLineItems?: Record<string, unknown>[];
   status: "Pending" | "Approved" | "Rejected" | "Expired" | "Manual Review";
   issue?: string;
   priority?: "High" | "Medium";
@@ -32,6 +38,20 @@ interface RedemptionDrawerProps {
 export default function RedemptionDrawer({ redemption, onClose, onApprove }: RedemptionDrawerProps) {
   const [zoom, setZoom] = useState(1.0);
   const [notes, setNotes] = useState("Receipt was exceptionally clear. Verified Kettle Sea Salt chips manually to confirm OCR.");
+  const receiptImageUrl = redemption.receiptImageUrl || redemption.receiptThumbnailUrl;
+  const highlightedLineItem = redemption.receiptLineItems?.[0];
+  const lineItemDescription = String(
+    highlightedLineItem?.description ?? "No line item extracted"
+  );
+  const lineItemSku = String(
+    highlightedLineItem?.matched_product_name ??
+      highlightedLineItem?.matched_product ??
+      "Unmatched item"
+  );
+  const lineItemPrice =
+    highlightedLineItem?.unit_price != null
+      ? `$${Number(highlightedLineItem.unit_price).toFixed(2)}`
+      : "";
 
   const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.1, 1.8));
   const handleZoomOut = () => setZoom(prev => Math.max(prev - 0.1, 0.6));
@@ -63,7 +83,7 @@ export default function RedemptionDrawer({ redemption, onClose, onApprove }: Red
           {/* Receipt Canvas */}
           <div className="flex-1 bg-[#EEF0FF] p-8 flex items-center justify-center overflow-auto relative">
             <img
-              src="/redemption/EvedenceSectionReceipe.svg"
+              src={receiptImageUrl}
               alt="Receipt Preview"
               className="max-w-[280px] shadow-2xl rounded border border-slate-200/50 object-contain transition-transform duration-100 ease-out"
               style={{ transform: `scale(${zoom})` }}
@@ -102,10 +122,10 @@ export default function RedemptionDrawer({ redemption, onClose, onApprove }: Red
             {/* OCR Cards Grid */}
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: "Store Name", val: redemption.subBrand },
+                { label: "Store Name", val: redemption.receiptMerchant || redemption.subBrand },
                 { label: "Date & Time", val: `${redemption.submittedDate} • ${redemption.submittedTime}` },
-                { label: "Receipt ID", val: "00429-1024" },
-                { label: "Extracted Total", val: redemption.claimedTierValue, class: "text-[#001BD2]" },
+                { label: "Receipt ID", val: redemption.receiptId || redemption.id },
+                { label: "Extracted Total", val: redemption.receiptTotal || redemption.claimedTierValue, class: "text-[#001BD2]" },
               ].map((c, i) => (
                 <div key={i} className="bg-white border border-[#C5C5D9]/15 rounded-xl p-4 flex flex-col justify-center gap-1 shadow-sm">
                   <span className="text-[10px] font-bold text-[#454656]/60 tracking-wider uppercase leading-none">{c.label}</span>
@@ -125,10 +145,10 @@ export default function RedemptionDrawer({ redemption, onClose, onApprove }: Red
               </div>
               <div className="flex justify-between items-center pt-1 border-t border-[#BA1A1A]/5">
                 <div className="flex flex-col text-left">
-                  <span className="text-sm font-extrabold text-[#131B2E]">KALE CHIPS - SEASALT</span>
-                  <span className="text-xs text-[#454656] mt-0.5">SKU: 94029-AH</span>
+                  <span className="text-sm font-extrabold text-[#131B2E]">{lineItemDescription}</span>
+                  <span className="text-xs text-[#454656] mt-0.5">{lineItemSku}</span>
                 </div>
-                <span className="font-bold text-[#131B2E]">$6.99</span>
+                <span className="font-bold text-[#131B2E]">{lineItemPrice}</span>
               </div>
             </div>
 

@@ -1,5 +1,15 @@
 import { useState } from "react";
+import { useBrandApiStore } from "@/stores/useBrandApiStore";
 import RebatesLandingCard from "./RebatesLandingCard";
+import {
+  formatInteger,
+  formatMinutes,
+  formatMoney,
+  formatPercent,
+  formatSignedPercent,
+  hasBackendValue,
+  toNumber,
+} from "../../utils/backendMappers";
 
 interface Campaign {
   id: string;
@@ -20,15 +30,42 @@ interface RebatesLandingProps {
 
 export default function RebatesLanding({ campaigns, onCreateNew, onEditCampaign }: RebatesLandingProps) {
   const [filter, setFilter] = useState<"ACTIVE" | "PAUSED" | "COMPLETED">("ACTIVE");
+  const rebatesSummary = useBrandApiStore((state) => state.analyticsRebatesSummary);
 
   const filteredCampaigns = campaigns.filter((camp) => camp.status === filter);
-
+  const performanceChange = rebatesSummary?.performance_change_percent;
+  const performanceLabel = String(
+    rebatesSummary?.performance_change_label || (toNumber(performanceChange) >= 0 ? "better" : "worse")
+  );
+  const hasPerformanceChange = hasBackendValue(performanceChange);
+  const hasBudgetSavings = hasBackendValue(rebatesSummary?.budget_savings);
   const stats = [
-    { label: "TOTAL CASHBACK", val: "$12,450", trend: "+12.5%", isPositive: true },
-    { label: "REDEMPTION RATE", val: "68.2%", trend: "+4.1%", isPositive: true },
-    { label: "AVG. CLAIM TIME", val: "14m", trend: "-2.0%", isPositive: false },
-    { label: "ACTIVE USERS", val: "4.2k", trend: "+18.9%", isPositive: true },
-  ];
+    {
+      label: "TOTAL CASHBACK",
+      val: formatMoney(rebatesSummary?.total_cashback, { compact: true }),
+      trend: rebatesSummary?.total_cashback_change_percent,
+      show: hasBackendValue(rebatesSummary?.total_cashback),
+    },
+    {
+      label: "REDEMPTION RATE",
+      val: formatPercent(rebatesSummary?.redemption_rate),
+      trend: rebatesSummary?.redemption_rate_change_percent,
+      show: hasBackendValue(rebatesSummary?.redemption_rate),
+    },
+    {
+      label: "AVG. CLAIM TIME",
+      val: formatMinutes(rebatesSummary?.avg_claim_time_minutes),
+      trend: rebatesSummary?.avg_claim_time_change_percent,
+      show: hasBackendValue(rebatesSummary?.avg_claim_time_minutes),
+    },
+    {
+      label: "ACTIVE USERS",
+      val: formatInteger(rebatesSummary?.active_users),
+      trend: rebatesSummary?.active_users_change_percent,
+      show: hasBackendValue(rebatesSummary?.active_users),
+    },
+  ].filter((stat) => stat.show);
+  const hasSummaryContent = hasPerformanceChange || hasBudgetSavings || stats.length > 0;
 
   return (
     <div className="flex flex-col gap-10 w-full animate-slide-up">
@@ -82,33 +119,52 @@ export default function RebatesLanding({ campaigns, onCreateNew, onEditCampaign 
         </div>
       )}
 
-      {/* Campaign Performance Section */}
-      <section className="bg-white border border-slate-100 rounded-[20px] p-8 shadow-sm flex flex-col gap-6 w-full text-left">
-        <div>
-          <h2 className="text-xl font-bold text-[#131B2E]">Rebate Campaign Performance:</h2>
-          <p className="text-xs text-[#64748B] font-medium leading-normal mt-2.5 max-w-xl">
-            See how your campaigns are performing based on spend, offers, and verified purchases. Adjust rewards and daily budgets anytime to improve results.
-          </p>
-        </div>
-
-        <div className="flex flex-col lg:flex-row gap-8 justify-between border-t border-slate-100 pt-6 font-manrope">
-          <p className="text-xs text-[#454656] leading-[1.7] font-medium max-w-sm">
-            Your rebate campaigns are performing <span className="font-extrabold text-[#059669]">24% better</span> than last month. Automated budget reallocation has saved you <span className="font-bold text-[#131B2E]">$1,240</span> in potential overspend.
-          </p>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-            {stats.map((stat, idx) => (
-              <div key={idx} className="flex flex-col gap-1.5 min-w-[110px]">
-                <span className="text-[10px] font-bold text-[#454656]/60 uppercase tracking-wider">{stat.label}</span>
-                <span className="text-2xl font-extrabold text-[#131B2E]">{stat.val}</span>
-                <span className={`text-[10px] font-bold ${stat.isPositive ? "text-[#059669]" : "text-[#BA1A1A]"}`}>
-                  {stat.trend}
-                </span>
-              </div>
-            ))}
+      {hasSummaryContent && (
+        <section className="bg-white border border-slate-100 rounded-[20px] p-8 shadow-sm flex flex-col gap-6 w-full text-left">
+          <div>
+            <h2 className="text-xl font-bold text-[#131B2E]">Rebate Campaign Performance</h2>
+            <p className="text-xs text-[#64748B] font-medium leading-normal mt-2.5 max-w-xl">
+              Based on the last 30 days compared with the previous 30 days.
+            </p>
           </div>
-        </div>
-      </section>
+
+          <div className="flex flex-col lg:flex-row gap-8 justify-between border-t border-slate-100 pt-6 font-manrope">
+            {(hasPerformanceChange || hasBudgetSavings) && (
+              <p className="text-xs text-[#454656] leading-[1.7] font-medium max-w-sm">
+                {hasPerformanceChange && (
+                  <>
+                    Campaign performance is{" "}
+                    <span className={`font-extrabold ${toNumber(performanceChange) >= 0 ? "text-[#059669]" : "text-[#BA1A1A]"}`}>
+                      {formatPercent(Math.abs(toNumber(performanceChange)))} {performanceLabel}
+                    </span>{" "}
+                    than the previous period.
+                  </>
+                )}
+                {hasBudgetSavings && (
+                  <>
+                    {" "}Budget savings are{" "}
+                    <span className="font-bold text-[#131B2E]">{formatMoney(rebatesSummary?.budget_savings)}</span>.
+                  </>
+                )}
+              </p>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+              {stats.map((stat) => (
+                <div key={stat.label} className="flex flex-col gap-1.5 min-w-[110px]">
+                  <span className="text-[10px] font-bold text-[#454656]/60 uppercase tracking-wider">{stat.label}</span>
+                  <span className="text-2xl font-extrabold text-[#131B2E]">{stat.val}</span>
+                  {hasBackendValue(stat.trend) && (
+                    <span className={`text-[10px] font-bold ${toNumber(stat.trend) >= 0 ? "text-[#059669]" : "text-[#BA1A1A]"}`}>
+                      {formatSignedPercent(stat.trend)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

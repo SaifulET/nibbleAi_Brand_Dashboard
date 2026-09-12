@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ReviewsLanding from "./ReviewsLanding";
 import ReviewDetails from "./ReviewDetails";
 import CreateReviewStep1 from "./CreateReviewStep1";
@@ -18,6 +18,8 @@ interface CampaignItem {
   reviews: number;
   todayReviews: number;
   spend: number;
+  productId?: string;
+  productImageUrl?: string;
 }
 
 const mapCampaign = (campaign: ApiRecord): CampaignItem => ({
@@ -48,6 +50,7 @@ export default function ReviewsView() {
   const [submitError, setSubmitError] = useState("");
   const apiCampaigns = useBrandApiStore((state) => state.reviewCampaigns);
   const apiProducts = useBrandApiStore((state) => state.products);
+  const apiReviews = useBrandApiStore((state) => state.reviews);
   const createReviewCampaign = useBrandApiStore((state) => state.createReviewCampaign);
 
   const [draft, setDraft] = useState({
@@ -89,7 +92,42 @@ export default function ReviewsView() {
     }
   };
 
-  const campaigns = apiCampaigns.map(mapCampaign);
+  const reviewedProductRows = useMemo(() => {
+    const byProduct = new Map<string, CampaignItem>();
+    apiReviews.forEach((review) => {
+      const productId = String(review.product_id ?? review.product ?? "");
+      const productName = String(review.product_name ?? "Product reviews");
+      const key = productId || productName;
+      const existing = byProduct.get(key);
+      const createdAt = typeof review.created_at === "string" ? review.created_at : "";
+      const createdDate = createdAt
+        ? new Date(createdAt).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })
+        : "";
+
+      if (existing) {
+        existing.reviews += 1;
+        return;
+      }
+
+      byProduct.set(key, {
+        id: key,
+        name: productName,
+        createdDate,
+        status: "Active",
+        reviews: 1,
+        todayReviews: 0,
+        spend: 0,
+        productId,
+        productImageUrl: typeof review.product_image_url === "string" ? review.product_image_url : "",
+      });
+    });
+    return Array.from(byProduct.values());
+  }, [apiReviews]);
+  const campaigns = apiCampaigns.length ? apiCampaigns.map(mapCampaign) : reviewedProductRows;
   const selectableProducts = apiProducts.map((product) => ({
     id: product.id,
     name: product.name,

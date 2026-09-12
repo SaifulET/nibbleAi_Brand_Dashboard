@@ -14,6 +14,7 @@ type DashboardCampaign = {
   name: string;
   type: "REBATE" | "REVIEW";
   status: string;
+  isActive: boolean;
   spend: number;
   activity: string;
   activitySub: string;
@@ -24,7 +25,26 @@ type DashboardCampaign = {
 const campaignId = (campaign: ApiRecord) =>
   String(campaign.id ?? campaign.campaign_id ?? "");
 
-const statusText = (status: unknown) => titleCase(status || "draft");
+const campaignStatusValue = (campaign: ApiRecord) => {
+  const rawStatus =
+    campaign.status ??
+    campaign.lifecycle_status ??
+    campaign.state ??
+    campaign.campaign_status;
+
+  if (typeof rawStatus === "string" && rawStatus.trim()) return rawStatus;
+  if (campaign.is_active === true || campaign.active === true) return "active";
+  if (campaign.is_active === false || campaign.active === false) return "paused";
+
+  return "draft";
+};
+
+const statusText = (campaign: ApiRecord) => titleCase(campaignStatusValue(campaign));
+
+const isActiveCampaign = (campaign: ApiRecord) =>
+  campaignStatusValue(campaign).trim().toLowerCase() === "active" ||
+  campaign.is_active === true ||
+  campaign.active === true;
 
 const campaignTimestamp = (campaign: ApiRecord) => {
   const rawDate =
@@ -32,7 +52,10 @@ const campaignTimestamp = (campaign: ApiRecord) => {
     campaign.start_at ??
     campaign.updated_at ??
     campaign.createdAt ??
-    campaign.startAt;
+    campaign.startAt ??
+    campaign.created ??
+    campaign.launched_at ??
+    campaign.activated_at;
   if (typeof rawDate !== "string" || !rawDate) return null;
   const timestamp = new Date(rawDate).getTime();
   return Number.isNaN(timestamp) ? null : timestamp;
@@ -75,7 +98,7 @@ export default function CampaignsTable() {
   const [dateFilter, setDateFilter] = useState<CampaignDateFilter>("Last 30 Days");
   const [showTypeFilter, setShowTypeFilter] = useState(false);
   const [showDateFilter, setShowDateFilter] = useState(false);
-  const [showAllRows, setShowAllRows] = useState(false);
+  const [page, setPage] = useState(1);
   const campaigns = useBrandApiStore((state) => state.campaigns);
   const reviewCampaigns = useBrandApiStore((state) => state.reviewCampaigns);
   const analyticsCampaigns = useBrandApiStore((state) => state.analyticsCampaigns);
@@ -108,7 +131,8 @@ export default function CampaignsTable() {
           id: campaignId(campaign),
           name: String(campaign.name ?? "Untitled rebate campaign"),
           type: "REBATE" as const,
-          status: statusText(campaign.status),
+          status: statusText(campaign),
+          isActive: isActiveCampaign(campaign),
           spend: toNumber(metrics?.total_spend),
           activity: `${formatInteger(approvals)} Purchases`,
           activitySub: `${formatInteger(redemptions)} Redemptions`,
@@ -120,7 +144,8 @@ export default function CampaignsTable() {
         id: campaignId(campaign),
         name: String(campaign.name ?? "Untitled review campaign"),
         type: "REVIEW" as const,
-        status: statusText(campaign.status),
+        status: statusText(campaign),
+        isActive: isActiveCampaign(campaign),
         spend: toNumber(campaign.daily_budget),
         activity: `${formatInteger(campaign.prompts instanceof Array ? campaign.prompts.length : 0)} Prompts`,
         activitySub: `${formatMoney(campaign.reward_amount)} Reward`,
@@ -139,7 +164,6 @@ export default function CampaignsTable() {
           : null;
 
     return rows.filter((campaign) => {
-      const matchesStatus = campaign.status.toLowerCase() === "active";
       const matchesType =
         typeFilter === "All Types" || campaign.type === typeFilter.toUpperCase();
       const matchesDate =
@@ -147,24 +171,29 @@ export default function CampaignsTable() {
         campaign.timestamp === null ||
         campaign.timestamp >= now - dateWindow;
 
-      return matchesStatus && matchesType && matchesDate;
+      return campaign.isActive && matchesType && matchesDate;
     });
   }, [dateFilter, now, rows, typeFilter]);
 
-  const visibleRows = showAllRows ? activeRows : activeRows.slice(0, 5);
+  const itemsPerPage = 5;
+  const totalPages = Math.max(1, Math.ceil(activeRows.length / itemsPerPage));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * itemsPerPage;
+  const visibleRows = activeRows.slice(pageStart, pageStart + itemsPerPage);
+  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
   const typeOptions: CampaignTypeFilter[] = ["All Types", "Rebate", "Review"];
   const dateOptions: CampaignDateFilter[] = ["Last 30 Days", "Last 90 Days", "All Time"];
 
   const selectTypeFilter = (value: CampaignTypeFilter) => {
     setTypeFilter(value);
     setShowTypeFilter(false);
-    setShowAllRows(false);
+    setPage(1);
   };
 
   const selectDateFilter = (value: CampaignDateFilter) => {
     setDateFilter(value);
     setShowDateFilter(false);
-    setShowAllRows(false);
+    setPage(1);
   };
 
   return (
@@ -322,16 +351,41 @@ export default function CampaignsTable() {
         {/* Table Footer */}
         <div className="flex justify-between items-center px-8 py-4 bg-[#F2F3FF] border-t border-[#C5C5D9]/5">
           <span className="text-[10px] font-manrope font-bold text-[#454656] tracking-wider uppercase">
-            SHOWING {visibleRows.length} OF {activeRows.length} ACTIVE CAMPAIGNS
+            SHOWING {visibleRows.length ? pageStart + 1 : 0}-
+            {Math.min(pageStart + visibleRows.length, activeRows.length)} OF {activeRows.length} ACTIVE CAMPAIGNS
           </span>
-          <button
-            type="button"
-            onClick={() => setShowAllRows((value) => !value)}
-            disabled={activeRows.length <= 5}
-            className="font-manrope font-bold text-xs text-[#001BD2] hover:underline cursor-pointer disabled:cursor-not-allowed disabled:text-[#454656]/40 disabled:no-underline"
-          >
-            {showAllRows ? "Show Less" : "See All Activity"}
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              disabled={currentPage === 1}
+              className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &lt;
+            </button>
+            {pageNumbers.map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                onClick={() => setPage(pageNumber)}
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs font-bold ${
+                  currentPage === pageNumber
+                    ? "bg-[#001BD2] text-white border-[#001BD2]"
+                    : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+              disabled={currentPage === totalPages}
+              className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              &gt;
+            </button>
+          </div>
         </div>
       </div>
     </section>
