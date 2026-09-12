@@ -132,10 +132,10 @@ export default function CreateCampaignStep4({
           <section className="bg-white shadow-sm rounded-3xl overflow-hidden border border-[#EAEDFF]">
             <div className="bg-[#F2F3FF] px-6 md:px-8 py-4 border-b border-[#EAEDFF] flex items-center justify-between gap-4">
               <h3 className="font-jakarta font-bold text-lg text-[#131B2E]">
-                Selected Products
+                Selected Product
               </h3>
               <span className="text-xs font-bold text-[#454656]">
-                {selectedProducts.length} Products Managed
+                {selectedProducts.length === 1 ? "1 Product Managed" : "No Product Selected"}
               </span>
             </div>
             <div className="p-6 md:p-8 grid grid-cols-1 lg:grid-cols-2 gap-5">

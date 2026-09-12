@@ -96,7 +96,8 @@ const productIdsForCampaign = (campaign: ApiRecord) => {
       }
       return String(product || "");
     })
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, 1);
 };
 
 const tiersForCampaign = (campaign: ApiRecord): RewardTier[] => {
@@ -210,7 +211,7 @@ export default function RebatesView() {
       const payload = {
         name: draftData.name || "Untitled Rebate Campaign",
         description: draftData.description,
-        productIds: selectedIds,
+        productIds: selectedIds.slice(0, 1),
         dailyBudget: draftData.dailyBudget ?? 150,
         startAt: draftData.startDate ? new Date(draftData.startDate).toISOString() : undefined,
         endAt: draftData.endDate ? new Date(draftData.endDate).toISOString() : undefined,
@@ -271,7 +272,7 @@ export default function RebatesView() {
         />
       )}
       {step === 2 && (
-        <CreateCampaignStep2 products={stepProducts} initialSelectedIds={selectedIds} onBack={() => setStep(1)} onContinue={(ids) => { setSelectedIds(ids); setStep(3); }} />
+        <CreateCampaignStep2 products={stepProducts} initialSelectedIds={selectedIds} onBack={() => setStep(1)} onContinue={(ids) => { setSelectedIds(ids.slice(0, 1)); setStep(3); }} />
       )}
       {step === 3 && (
         <CreateCampaignStep3

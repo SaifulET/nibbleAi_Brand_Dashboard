@@ -17,16 +17,12 @@ interface CreateCampaignStep2Props {
 
 export default function CreateCampaignStep2({ onBack, onContinue, initialSelectedIds, products }: CreateCampaignStep2Props) {
   const [selectedIds, setSelectedIds] = useState<string[]>(
-    initialSelectedIds
+    initialSelectedIds.slice(0, 1)
   );
   const [searchQuery, setSearchQuery] = useState("");
 
   const toggleSelect = (id: string) => {
-    if (selectedIds.includes(id)) {
-      setSelectedIds(selectedIds.filter((x) => x !== id));
-    } else {
-      setSelectedIds([...selectedIds, id]);
-    }
+    setSelectedIds((current) => (current[0] === id ? [] : [id]));
   };
 
   const filteredProducts = products.filter((p) =>
@@ -57,7 +53,7 @@ export default function CreateCampaignStep2({ onBack, onContinue, initialSelecte
 
       <div className="flex justify-between items-end w-full">
         <div>
-          <h2 className="text-3xl font-extrabold font-jakarta text-[#131B2E] tracking-tight">Select Products</h2>
+          <h2 className="text-3xl font-extrabold font-jakarta text-[#131B2E] tracking-tight">Select Product</h2>
           <p className="text-xs text-[#64748B] font-medium leading-normal mt-2">
             Products are used for receipt matching and campaign eligibility
           </p>
@@ -90,7 +86,7 @@ export default function CreateCampaignStep2({ onBack, onContinue, initialSelecte
                 isSelected ? "border-[#001BD2] ring-2 ring-[#001BD2]/10" : "border-slate-100"
               }`}
             >
-              {/* Checkbox overlay */}
+              {/* Selection indicator */}
               <div className={`absolute top-4 right-4 w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
                 isSelected ? "bg-[#001BD2] border-[#001BD2] text-white" : "border-slate-300 bg-white"
               }`}>
@@ -123,10 +119,10 @@ export default function CreateCampaignStep2({ onBack, onContinue, initialSelecte
         </button>
         <div className="flex items-center gap-6">
           <span className="text-xs font-bold text-[#001BD2]">
-            {selectedIds.length} Products selected for campaign
+            {selectedIds.length === 1 ? "1 Product selected for campaign" : "No product selected for campaign"}
           </span>
           <button
-            onClick={() => onContinue(selectedIds)}
+            onClick={() => onContinue(selectedIds.slice(0, 1))}
             disabled={selectedIds.length === 0}
             className={`px-6 h-[46px] bg-[#001BD2] hover:bg-blue-700 text-white font-bold text-sm rounded-xl transition-all cursor-pointer ${
               selectedIds.length === 0 ? "opacity-50 cursor-not-allowed" : ""
