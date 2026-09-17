@@ -48,6 +48,7 @@ export default function LoginCard() {
               className="object-contain"
               priority
             />
+            
           </div>
         </div>
 
