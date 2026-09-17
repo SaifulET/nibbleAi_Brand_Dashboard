@@ -76,6 +76,10 @@ export default function ReviewDetails({ campaign, onBack }: ReviewDetailsProps) 
           <div className="divide-y divide-slate-100">
             {relatedReviews.map((review) => {
               const rating = Math.round(toNumber(review.rating));
+              const createdDate = formatDate(review.created_at);
+              const content = String(review.content ?? "").trim();
+              const authorName = String(review.author_name ?? "").trim();
+
               return (
                 <article key={String(review.id)} className="p-6 flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -89,20 +93,20 @@ export default function ReviewDetails({ campaign, onBack }: ReviewDetailsProps) 
                         />
                       ))}
                     </div>
-                    {review.created_at && (
+                    {createdDate && (
                       <span className="text-xs text-slate-400 font-semibold">
-                        {formatDate(review.created_at)}
+                        {createdDate}
                       </span>
                     )}
                   </div>
-                  {review.content && (
+                  {content && (
                     <p className="text-sm font-medium text-[#131B2E] leading-relaxed">
-                      &quot;{String(review.content)}&quot;
+                      &quot;{content}&quot;
                     </p>
                   )}
-                  {review.author_name && (
+                  {authorName && (
                     <span className="text-xs font-bold text-[#454656]/70">
-                      {String(review.author_name)}
+                      {authorName}
                     </span>
                   )}
                 </article>
