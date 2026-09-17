@@ -6,9 +6,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import StrengthBar from "./StrengthBar";
-import CategoryGrid from "./CategoryGrid";
+import StrengthBar, { getPasswordStrength } from "./StrengthBar";
+import CategoryGrid, { categories } from "./CategoryGrid";
 import { useBrandApiStore } from "@/stores/useBrandApiStore";
+
+const officeLocations = [
+  "North America (Global HQ)",
+  "Europe (EU HQ)",
+  "Asia-Pacific (APAC HQ)",
+  "Latin America (LATAM HQ)",
+];
 
 export default function RegisterCard() {
   const router = useRouter();
@@ -18,15 +25,38 @@ export default function RegisterCard() {
   const [brandName, setBrandName] = useState("");
   const [website, setWebsite] = useState("");
   const [email, setEmail] = useState("");
+  const [officeLocation, setOfficeLocation] = useState(officeLocations[0]);
+  const [categoryId, setCategoryId] = useState(categories[0]?.id || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [formError, setFormError] = useState("");
+  const passwordStrength = getPasswordStrength(password);
+  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const isPasswordStrongEnough = passwordStrength.score >= 3;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!accepted) return;
+    setFormError("");
+    if (!isPasswordStrongEnough) {
+      setFormError("Use a stronger password before creating your account.");
+      return;
+    }
+    if (!accepted) {
+      setFormError("Accept the terms and privacy policy to continue.");
+      return;
+    }
     try {
-      await registerAndApply({ fullName, email, password, brandName, website, phone });
+      await registerAndApply({
+        fullName,
+        email,
+        password,
+        brandName,
+        website,
+        phone,
+        officeLocation,
+        category: selectedCategory?.name || categoryId,
+      });
       router.push(`/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
     } catch {
       // Store keeps the displayable error.
@@ -128,11 +158,16 @@ export default function RegisterCard() {
           {/* Row 5: Office Location Select */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold text-[#454656]">Office Location</label>
-            <select className="w-full h-12 bg-white border border-slate-200 rounded-2xl px-4 text-sm focus:outline-none focus:border-[#001BD2] focus:ring-1 focus:ring-[#001BD2] font-manrope text-slate-800">
-              <option>North America (Global HQ)</option>
-              <option>Europe (EU HQ)</option>
-              <option>Asia-Pacific (APAC HQ)</option>
-              <option>Latin America (LATAM HQ)</option>
+            <select
+              value={officeLocation}
+              onChange={(event) => setOfficeLocation(event.target.value)}
+              className="w-full h-12 bg-white border border-slate-200 rounded-2xl px-4 text-sm focus:outline-none focus:border-[#001BD2] focus:ring-1 focus:ring-[#001BD2] font-manrope text-slate-800"
+            >
+              {officeLocations.map((location) => (
+                <option key={location} value={location}>
+                  {location}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -145,6 +180,9 @@ export default function RegisterCard() {
                 placeholder="Enter your password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                autoComplete="new-password"
+                minLength={8}
+                aria-describedby="password-strength"
                 required
                 className="w-full h-12 bg-white border border-slate-200 rounded-2xl px-4 pr-12 text-sm focus:outline-none focus:border-[#001BD2] focus:ring-1 focus:ring-[#001BD2] font-manrope placeholder-slate-400"
               />
@@ -161,10 +199,12 @@ export default function RegisterCard() {
           </div>
 
           {/* Password Strength */}
-          <StrengthBar />
+          <div id="password-strength">
+            <StrengthBar password={password} />
+          </div>
 
           {/* Business Category Grid */}
-          <CategoryGrid />
+          <CategoryGrid selected={categoryId} onSelect={setCategoryId} />
 
           {/* Acceptance Checkbox */}
           <div className="flex items-center gap-3 py-1 font-manrope">
@@ -183,11 +223,12 @@ export default function RegisterCard() {
           </div>
 
           {/* Create Account Button */}
+          {formError && <p className="text-sm font-semibold text-red-600">{formError}</p>}
           {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
 
           <button
             type="submit"
-            disabled={!accepted || status === "loading"}
+            disabled={!accepted || !isPasswordStrongEnough || status === "loading"}
             className="flex items-center justify-center w-full h-[60px] rounded-full text-white font-bold text-lg bg-gradient-to-r from-[#001BD2] to-[#2D3FEA] hover:opacity-95 transition-all shadow-lg shadow-blue-600/25 active:scale-[0.98] disabled:opacity-60"
           >
             {status === "loading" ? "Creating..." : "Create Account"}

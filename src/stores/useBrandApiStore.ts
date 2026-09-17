@@ -224,6 +224,8 @@ interface BrandApiState {
     brandName: string;
     website?: string;
     phone?: string;
+    officeLocation?: string;
+    category?: string;
   }) => Promise<void>;
   verifyEmail: (email: string, code: string) => Promise<void>;
   resendEmailVerification: (email: string) => Promise<void>;
@@ -346,9 +348,26 @@ export const useBrandApiStore = create<BrandApiState>()(
           throw error;
         }
       },
-      registerAndApply: async ({ fullName, email, password, brandName, website, phone }) => {
+      registerAndApply: async ({
+        fullName,
+        email,
+        password,
+        brandName,
+        website,
+        phone,
+        officeLocation,
+        category,
+      }) => {
         set({ status: "loading", error: null });
         try {
+          const message = [
+            phone ? `Business phone: ${phone}` : "",
+            officeLocation ? `Office location: ${officeLocation}` : "",
+            category ? `Business category: ${category}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
+
           await nibblApi.register({
             full_name: fullName,
             email: email.trim().toLowerCase(),
@@ -358,9 +377,9 @@ export const useBrandApiStore = create<BrandApiState>()(
           });
           saveApplicationDraft({
             brand_name: brandName,
-            contact_email: email,
+            contact_email: email.trim().toLowerCase(),
             website,
-            message: phone ? `Business phone: ${phone}` : "",
+            message,
           });
           set({ status: "success" });
         } catch (error) {

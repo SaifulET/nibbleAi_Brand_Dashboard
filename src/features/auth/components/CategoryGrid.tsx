@@ -1,15 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState } from "react";
-
 interface Category {
   id: string;
   name: string;
   iconSrc: string;
 }
 
-const categories: Category[] = [
+export const categories: Category[] = [
   { id: "food", name: "Food & Drinks", iconSrc: "/Auth/3rdPageIcons/food&Drink.svg" },
   { id: "health", name: "Health", iconSrc: "/Auth/3rdPageIcons/health.svg" },
   { id: "beauty", name: "Beauty", iconSrc: "/Auth/3rdPageIcons/Beauty.svg" },
@@ -18,9 +16,12 @@ const categories: Category[] = [
   { id: "other", name: "Other", iconSrc: "/Auth/3rdPageIcons/others.svg" },
 ];
 
-export default function CategoryGrid() {
-  const [selected, setSelected] = useState<string>("food");
+interface CategoryGridProps {
+  selected: string;
+  onSelect: (categoryId: string) => void;
+}
 
+export default function CategoryGrid({ selected, onSelect }: CategoryGridProps) {
   return (
     <div className="w-full flex flex-col gap-3 font-manrope">
       {/* Grid Label */}
@@ -36,7 +37,8 @@ export default function CategoryGrid() {
             <button
               key={cat.id}
               type="button"
-              onClick={() => setSelected(cat.id)}
+              aria-pressed={isSelected}
+              onClick={() => onSelect(cat.id)}
               className={`h-[110px] rounded-2xl bg-white border p-3 flex flex-col items-center justify-center gap-2 transition-all duration-200 cursor-pointer ${
                 isSelected
                   ? "border-[#001BD2] ring-1 ring-[#001BD2] shadow-sm shadow-blue-500/5"
