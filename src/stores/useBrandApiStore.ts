@@ -247,17 +247,18 @@ interface BrandApiState {
     isActive?: boolean;
     tiers?: { rewardAmount: string | number; allocationPercent: string | number }[];
     fallback?: { rewardAmount: string | number; isEnabled: boolean; description?: string };
-  }) => Promise<void>;
+  }) => Promise<ApiRecord>;
   updateCampaign: (campaignId: string, body: {
     name: string;
     description?: string;
+    productIds?: string[];
     dailyBudget: string | number;
     startAt?: string;
     endAt?: string;
     isActive?: boolean;
     tiers?: { rewardAmount: string | number; allocationPercent: string | number }[];
     fallback?: { rewardAmount: string | number; isEnabled: boolean; description?: string };
-  }) => Promise<void>;
+  }) => Promise<ApiRecord>;
   createReviewCampaign: (body: {
     name: string;
     description?: string;
@@ -661,12 +662,22 @@ export const useBrandApiStore = create<BrandApiState>()(
           campaigns: listResults(campaigns),
           analyticsCampaigns: listResults(analyticsCampaigns),
         });
+        const access = await optionalRequest(
+          () => apiClient.request<ApiRecord>(backendApi.brand.campaignAccess(brandId, campaignId)),
+          {}
+        );
+        return {
+          ...access,
+          campaign,
+          campaign_id: campaignId,
+        };
       },
       updateCampaign: async (
         campaignId,
         {
           name,
           description = "",
+          productIds,
           dailyBudget,
           startAt,
           endAt,
@@ -685,6 +696,7 @@ export const useBrandApiStore = create<BrandApiState>()(
           body: {
             name,
             description,
+            ...(productIds ? { product: productIds } : {}),
             daily_budget: String(dailyBudget),
             start_at: startAt || null,
             end_at: endAt || null,
@@ -725,6 +737,15 @@ export const useBrandApiStore = create<BrandApiState>()(
           campaigns: listResults(campaigns),
           analyticsCampaigns: listResults(analyticsCampaigns),
         });
+        const access = await optionalRequest(
+          () => apiClient.request<ApiRecord>(backendApi.brand.campaignAccess(brandId, campaignId)),
+          {}
+        );
+        return {
+          ...access,
+          campaign: get().campaigns.find((campaign) => String(campaign.id ?? "") === campaignId) || {},
+          campaign_id: campaignId,
+        };
       },
       createReviewCampaign: async ({
         name,

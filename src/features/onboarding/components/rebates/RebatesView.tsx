@@ -1,10 +1,6 @@
 import { useMemo, useState } from "react";
 import RebatesLanding from "./RebatesLanding";
-import CreateCampaignStep1 from "./CreateCampaignStep1";
-import CreateCampaignStep2 from "./CreateCampaignStep2";
-import CreateCampaignStep3 from "./CreateCampaignStep3";
-import CreateCampaignStep4 from "./CreateCampaignStep4";
-import CreateCampaignSuccess from "./CreateCampaignSuccess";
+import CreateCampaignPublishPage from "./CreateCampaignPublishPage";
 import AddCustomTierModal from "./AddCustomTierModal";
 import { useBrandApiStore } from "@/stores/useBrandApiStore";
 import { ApiRecord } from "@/lib/api/backendApi";
@@ -44,6 +40,10 @@ interface CampaignDraft {
     isEnabled: boolean;
     description?: string;
   };
+}
+
+interface CampaignPublishPayload extends CampaignDraft {
+  selectedProductIds: string[];
 }
 
 const initialTiers: RewardTier[] = [
@@ -96,8 +96,7 @@ const productIdsForCampaign = (campaign: ApiRecord) => {
       }
       return String(product || "");
     })
-    .filter(Boolean)
-    .slice(0, 1);
+    .filter(Boolean);
 };
 
 const tiersForCampaign = (campaign: ApiRecord): RewardTier[] => {
@@ -120,7 +119,7 @@ const tiersForCampaign = (campaign: ApiRecord): RewardTier[] => {
 };
 
 export default function RebatesView() {
-  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
+  const [step, setStep] = useState<0 | 1>(0);
   const [draftData, setDraftData] = useState<CampaignDraft>({
     name: "",
     description: "",
@@ -136,6 +135,7 @@ export default function RebatesView() {
   const [showAddTierModal, setShowAddTierModal] = useState(false);
   const [editingTier, setEditingTier] = useState<RewardTier | null>(null);
   const [submitError, setSubmitError] = useState("");
+  const [publishAccess, setPublishAccess] = useState<ApiRecord | null>(null);
   const apiCampaigns = useBrandApiStore((state) => state.campaigns);
   const analyticsCampaigns = useBrandApiStore((state) => state.analyticsCampaigns);
   const apiProducts = useBrandApiStore((state) => state.products);
@@ -158,8 +158,6 @@ export default function RebatesView() {
       mapCampaign(campaign, metricsByCampaign.get(campaignId(campaign)))
     );
   }, [analyticsCampaigns, apiCampaigns]);
-  const selectedProducts = stepProducts.filter((p) => selectedIds.includes(p.id));
-
   const handleCreateNewClick = () => {
     setDraftData({
       name: "",
@@ -172,6 +170,7 @@ export default function RebatesView() {
     setSelectedIds(stepProducts[0] ? [stepProducts[0].id] : []);
     setTiers(initialTiers);
     setEditingCampaignId(null);
+    setPublishAccess(null);
     setSubmitError("");
     setStep(1);
   };
@@ -199,24 +198,36 @@ export default function RebatesView() {
     setSelectedIds(productIdsForCampaign(rawCampaign));
     setTiers(tiersForCampaign(rawCampaign));
     setEditingCampaignId(campaign.id);
+    setPublishAccess(null);
     setSubmitError("");
     setStep(1);
   };
 
-  const handlePublishCampaign = async () => {
+  const handlePublishCampaign = async (payload: CampaignPublishPayload) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       setSubmitError("");
-      const payload = {
-        name: draftData.name || "Untitled Rebate Campaign",
-        description: draftData.description,
-        productIds: selectedIds.slice(0, 1),
-        dailyBudget: draftData.dailyBudget ?? 150,
-        startAt: draftData.startDate ? new Date(draftData.startDate).toISOString() : undefined,
-        endAt: draftData.endDate ? new Date(draftData.endDate).toISOString() : undefined,
-        isActive: draftData.isActive,
-        fallback: draftData.fallback,
+      setDraftData({
+        name: payload.name,
+        description: payload.description,
+        imageSrc: payload.imageSrc,
+        startDate: payload.startDate,
+        endDate: payload.endDate,
+        isActive: payload.isActive,
+        dailyBudget: payload.dailyBudget,
+        fallback: payload.fallback,
+      });
+      setSelectedIds(payload.selectedProductIds);
+      const campaignPayload = {
+        name: payload.name || "Untitled Rebate Campaign",
+        description: payload.description,
+        productIds: payload.selectedProductIds,
+        dailyBudget: payload.dailyBudget ?? 150,
+        startAt: payload.startDate ? new Date(payload.startDate).toISOString() : undefined,
+        endAt: payload.endDate ? new Date(payload.endDate).toISOString() : undefined,
+        isActive: payload.isActive,
+        fallback: payload.fallback,
         tiers: tiers
           .filter((tier) => tier.allocation > 0)
           .map((tier) => ({
@@ -224,12 +235,16 @@ export default function RebatesView() {
             allocationPercent: tier.allocation,
           })),
       };
+      let access: ApiRecord | undefined;
       if (editingCampaignId) {
-        await updateCampaign(editingCampaignId, payload);
+        access = await updateCampaign(editingCampaignId, campaignPayload);
       } else {
-        await createCampaign(payload);
+        access = await createCampaign(campaignPayload);
+        const savedCampaignId = access?.campaign_id ?? (access?.campaign as ApiRecord | undefined)?.id;
+        if (savedCampaignId) setEditingCampaignId(String(savedCampaignId));
       }
-      setStep(5);
+      if (access) setPublishAccess(access);
+      return access;
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Could not save campaign.");
     } finally {
@@ -264,42 +279,19 @@ export default function RebatesView() {
         </div>
       )}
       {step === 1 && (
-        <CreateCampaignStep1
+        <CreateCampaignPublishPage
           mode={editingCampaignId ? "edit" : "create"}
           initialData={draftData}
-          onCancel={() => setStep(0)}
-          onContinue={(data) => { setDraftData((current) => ({ ...current, ...data })); setStep(2); }}
-        />
-      )}
-      {step === 2 && (
-        <CreateCampaignStep2 products={stepProducts} initialSelectedIds={selectedIds} onBack={() => setStep(1)} onContinue={(ids) => { setSelectedIds(ids.slice(0, 1)); setStep(3); }} />
-      )}
-      {step === 3 && (
-        <CreateCampaignStep3
+          products={stepProducts}
+          initialSelectedIds={selectedIds}
           tiers={tiers}
-          initialData={draftData}
-          onBack={() => setStep(2)}
-          onEditTierClick={setEditingTier}
-          onContinue={(budgetDraft) => {
-            setDraftData((current) => ({ ...current, ...budgetDraft }));
-            setStep(4);
-          }}
-          onAddCustomTierClick={() => setShowAddTierModal(true)}
-        />
-      )}
-      {step === 4 && (
-        <CreateCampaignStep4
-          draftData={draftData}
-          selectedProducts={selectedProducts}
-          tiers={tiers}
-          onBack={() => setStep(3)}
-          onPublish={handlePublishCampaign}
+          accessData={publishAccess}
           isPublishing={isSubmitting}
-          publishLabel={editingCampaignId ? "Save Changes" : "Publish Campaign"}
+          onCancel={() => setStep(0)}
+          onPublish={handlePublishCampaign}
+          onAddCustomTierClick={() => setShowAddTierModal(true)}
+          onEditTierClick={setEditingTier}
         />
-      )}
-      {step === 5 && (
-        <CreateCampaignSuccess onFinish={() => setStep(0)} />
       )}
       {showAddTierModal && (
         <AddCustomTierModal onClose={() => setShowAddTierModal(false)} onAdd={handleAddTier} />
