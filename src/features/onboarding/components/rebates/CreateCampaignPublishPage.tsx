@@ -7,7 +7,6 @@ import {
   DollarSign,
   ExternalLink,
   ImagePlus,
-  Link as LinkIcon,
   Package,
   Pencil,
   Plus,
@@ -191,6 +190,136 @@ export default function CreateCampaignPublishPage({
       selectedProductIds: selectedIds,
     });
   };
+
+  if (campaignLink) {
+    return (
+      <div className="w-full max-w-[1180px] mx-auto grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-10 items-start animate-slide-up font-manrope text-left">
+        <div className="min-h-[720px] flex flex-col items-center justify-center gap-9">
+          <section className="w-full max-w-[640px] bg-white rounded-[24px] p-8 md:p-10 shadow-[0_24px_48px_rgba(19,27,46,0.04)] flex flex-col items-center gap-7">
+            <div className="w-full max-w-[292px] aspect-square rounded-[24px] bg-[#FAF8FF] border border-[#EAEDFF] p-8 flex items-center justify-center">
+              <img src={qrImageUrl(campaignLink)} alt="Campaign QR code" className="w-full h-full object-contain" />
+            </div>
+
+            <div className="text-center">
+              <h3 className="font-jakarta font-bold text-xl text-[#131B2E]">Asset Distribution</h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-[380px]">
+              <a
+                href={qrImageUrl(campaignLink)}
+                download="campaign-qr.png"
+                className="h-[56px] rounded-2xl bg-[#F2F3FF] text-[#131B2E] hover:bg-blue-100 transition-colors flex items-center justify-center gap-3"
+              >
+                <span className="w-8 h-8 rounded-xl bg-white text-[#001BD2] flex items-center justify-center">
+                  <ExternalLink className="w-4 h-4" strokeWidth={2.4} />
+                </span>
+                <span className="flex flex-col leading-tight">
+                  <span className="text-xs font-extrabold">Download PNG</span>
+                  <span className="text-[9px] font-bold text-[#64748B] uppercase">300 DPI High Res</span>
+                </span>
+              </a>
+              <a
+                href={qrImageUrl(campaignLink, "svg")}
+                download="campaign-qr.svg"
+                className="h-[56px] rounded-2xl bg-[#F2F3FF] text-[#131B2E] hover:bg-blue-100 transition-colors flex items-center justify-center gap-3"
+              >
+                <span className="w-8 h-8 rounded-xl bg-white text-[#001BD2] flex items-center justify-center">
+                  <QrCode className="w-4 h-4" strokeWidth={2.4} />
+                </span>
+                <span className="flex flex-col leading-tight">
+                  <span className="text-xs font-extrabold">Download SVG</span>
+                  <span className="text-[9px] font-bold text-[#64748B] uppercase">Scalable Vector</span>
+                </span>
+              </a>
+            </div>
+
+            <div className="w-full flex flex-col gap-2">
+              <span className="text-[10px] font-bold text-[#454656] uppercase tracking-[1.2px]">Campaign Link</span>
+              <div className="min-h-12 rounded-xl bg-[#F2F3FF] px-4 py-2 flex items-center gap-3">
+                <span className="text-sm font-medium text-[#131B2E] truncate flex-1">{campaignLink}</span>
+                <button
+                  type="button"
+                  onClick={copyCampaignLink}
+                  className="h-8 px-3 rounded-lg bg-[#001BD2] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" strokeWidth={2.4} />
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
+
+            <p className="text-xs text-[#64748B] text-center leading-5 max-w-[380px]">
+              Use this QR code in-store, or share the link via email, SMS, or social media.
+            </p>
+          </section>
+
+          <button
+            type="button"
+            onClick={onCancel}
+            className="w-[220px] h-[56px] rounded-full bg-[#001BD2] text-white text-base font-extrabold shadow-[0_24px_48px_rgba(0,27,210,0.22)] hover:bg-blue-700 cursor-pointer"
+          >
+            Go to Rebate
+          </button>
+        </div>
+
+        <aside className="bg-[#F2F3FF] rounded-[28px] p-6 md:p-8 flex flex-col items-center gap-7 min-h-[720px]">
+          <div className="w-full">
+            <h3 className="font-jakarta font-bold text-xl text-[#131B2E]">Shopper Claim Preview</h3>
+            <p className="text-xs text-[#64748B] font-medium mt-1">Real-time view of the customer experience</p>
+          </div>
+
+          <div className="w-[280px] rounded-[42px] bg-[#131B2E] border-[5px] border-[#283044] p-3 shadow-[0_24px_48px_rgba(0,0,0,0.22)]">
+            <div className="bg-white rounded-[32px] overflow-hidden">
+              <div className="h-16 bg-[#001BD2] text-white flex items-center px-5 gap-3">
+                <Package className="w-5 h-5" strokeWidth={2.4} />
+                <span className="text-sm font-bold truncate">Nibbl Rewards</span>
+              </div>
+              <div className="p-5 flex flex-col gap-4">
+                <div className="h-36 rounded-2xl bg-[#131B2E] flex items-center justify-center overflow-hidden relative">
+                  <img
+                    src={firstProduct?.imageSrc || imageSrc}
+                    alt={firstProduct?.name || "Campaign product"}
+                    className="w-[80%] h-[80%] object-contain"
+                  />
+                  <span className="absolute right-3 top-3 rounded-full bg-[#22A7A0] text-white text-[8px] font-black px-2 py-1 uppercase">
+                    Offer Live
+                  </span>
+                </div>
+                <div>
+                  <h4 className="font-jakarta font-extrabold text-base text-[#131B2E] leading-5">
+                    {firstProduct?.name || name || "Selected product"}
+                  </h4>
+                  <p className="text-[10px] text-[#64748B] font-medium mt-1">
+                    {selectedProducts.length > 1
+                      ? `${selectedProducts.length} eligible products`
+                      : firstProduct?.category || "Campaign product"}
+                  </p>
+                </div>
+                <div className="bg-[#F2F3FF] rounded-2xl p-4 flex justify-between items-center">
+                  <div>
+                    <span className="text-[9px] font-bold text-[#454656] uppercase">Reward</span>
+                    <p className="text-lg font-black text-[#001BD2] mt-1">{primaryReward}</p>
+                  </div>
+                  <Check className="w-6 h-6 text-[#001BD2]" strokeWidth={2.5} />
+                </div>
+                <button className="w-full h-11 bg-[#001BD2] text-white font-bold text-sm rounded-2xl">Claim Offer</button>
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full bg-white border border-[#DAE2FD] rounded-[20px] p-5 flex gap-3 text-left">
+            <span className="w-5 h-5 rounded-full bg-[#E2E7FF] text-[#001BD2] text-xs font-extrabold flex items-center justify-center shrink-0">i</span>
+            <div>
+              <h4 className="font-jakarta font-bold text-sm text-[#131B2E]">Working Preview</h4>
+              <p className="text-xs text-[#454656] leading-5 mt-1">
+                See how the claim process works and what details are shared with your customers.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-[1180px] mx-auto flex flex-col gap-7 animate-slide-up text-left font-manrope">
@@ -553,67 +682,6 @@ export default function CreateCampaignPublishPage({
             </div>
           </section>
 
-          {campaignLink && (
-            <section className="bg-white border border-slate-100 rounded-[20px] p-5 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-[#131B2E]">Publish Assets</h3>
-                  <p className="text-xs text-[#64748B] font-medium mt-1">QR and direct link are ready to share.</p>
-                </div>
-                <QrCode className="w-5 h-5 text-[#001BD2]" strokeWidth={2.4} />
-              </div>
-
-              <div className="mt-5 rounded-2xl bg-[#FAF8FF] border border-[#EAEDFF] p-5 flex items-center justify-center min-h-[278px]">
-                <img src={qrImageUrl(campaignLink)} alt="Campaign QR code" className="w-[240px] h-[240px] object-contain" />
-              </div>
-
-              <div className="mt-4 flex flex-col gap-2">
-                <span className="text-xs font-bold text-[#454656] uppercase tracking-wider">Direct Link</span>
-                <div className="min-h-12 rounded-xl bg-[#F2F3FF] px-3 py-2 flex items-center gap-2">
-                  <LinkIcon className="w-4 h-4 text-[#001BD2] shrink-0" strokeWidth={2.4} />
-                  <span className="text-xs font-semibold text-[#131B2E] truncate flex-1">
-                    {campaignLink}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={copyCampaignLink}
-                    className="w-8 h-8 rounded-lg bg-white text-[#001BD2] flex items-center justify-center cursor-pointer"
-                    aria-label="Copy campaign link"
-                  >
-                    <Copy className="w-4 h-4" strokeWidth={2.4} />
-                  </button>
-                </div>
-                {copied && <span className="text-[10px] font-bold text-emerald-700">Copied</span>}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 mt-4">
-                <a
-                  href={qrImageUrl(campaignLink)}
-                  download="campaign-qr.png"
-                  className="h-10 rounded-xl text-xs font-extrabold flex items-center justify-center bg-[#E2E7FF] text-[#001BD2]"
-                >
-                  PNG
-                </a>
-                <a
-                  href={qrImageUrl(campaignLink, "svg")}
-                  download="campaign-qr.svg"
-                  className="h-10 rounded-xl text-xs font-extrabold flex items-center justify-center bg-[#E2E7FF] text-[#001BD2]"
-                >
-                  SVG
-                </a>
-              </div>
-
-              <a
-                href={campaignLink}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 h-10 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 bg-[#001BD2] text-white"
-              >
-                Open Link
-                <ExternalLink className="w-4 h-4" strokeWidth={2.4} />
-              </a>
-            </section>
-          )}
         </aside>
       </div>
     </div>
